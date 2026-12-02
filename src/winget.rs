@@ -6,6 +6,9 @@
 //! one manifest it needs from raw.githubusercontent.com.
 
 use anyhow::{anyhow, bail, Result};
+use sha2::{Digest, Sha256};
+use std::fs::File;
+use std::io::{BufReader, Read};
 use std::path::Path;
 
 use crate::system::{ps_quote, run_powershell_capture};
@@ -25,6 +28,8 @@ pub struct Installer {
     pub silent: String,
     pub scope: String,
     pub product_code: String,
+    /// Hex SHA-256 from the manifest (`InstallerSha256`); required before download.
+    pub sha256: String,
 }
 
 impl Installer {
@@ -156,6 +161,7 @@ pub fn parse_installer_manifest(yaml: &str) -> Manifest {
                     "InstallerType" => root.installer_type = v,
                     "Scope" => root.scope = v,
                     "ProductCode" => root.product_code = v,
+                    "InstallerSha256" => root.sha256 = v.trim().to_ascii_lowercase(),
                     "InstallerSwitches" => section = "InstallerSwitches".into(),
                     _ => {}
                 }
@@ -196,6 +202,7 @@ pub fn parse_installer_manifest(yaml: &str) -> Manifest {
                     "Architecture" => cur.architecture = v,
                     "InstallerType" => cur.installer_type = v,
                     "InstallerUrl" => cur.url = v.trim().to_string(),
+                    "InstallerSha256" => cur.sha256 = v.trim().to_ascii_lowercase(),
                     "Scope" => cur.scope = v,
                     "ProductCode" => cur.product_code = v,
                     other => section = other.to_string(),
@@ -224,8 +231,46 @@ pub fn parse_installer_manifest(yaml: &str) -> Manifest {
         if ins.product_code.is_empty() {
             ins.product_code = root.product_code.clone();
         }
+        if ins.sha256.is_empty() {
+            ins.sha256 = root.sha256.clone();
+        }
     }
     m
+}
+
+fn is_sha256_hex(s: &str) -> bool {
+    let t = s.trim();
+    t.len() == 64 && t.chars().all(|c| c.is_ascii_hexdigit())
+}
+
+/// SHA-256 of a file as lowercase hex.
+pub fn file_sha256_hex(path: &Path) -> Result<String> {
+    let mut reader = BufReader::new(File::open(path)?);
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    Ok(format!("{:x}", hasher.finalize()))
+}
+
+fn verify_installer_sha256(path: &Path, expected: &str) -> Result<()> {
+    if !is_sha256_hex(expected) {
+        bail!("InstallerSha256 from the manifest is missing or invalid.");
+    }
+    let got = file_sha256_hex(path)?;
+    if !got.eq_ignore_ascii_case(expected.trim()) {
+        let _ = std::fs::remove_file(path);
+        bail!(
+            "Installer SHA-256 mismatch.\nExpected: {}\nActual:   {got}\nThe download was discarded.",
+            expected.trim()
+        );
+    }
+    Ok(())
 }
 
 /// Parse the table printed by `winget search`.
@@ -329,8 +374,13 @@ pub fn fetch_manifest(id: &str, version: &str) -> Result<Manifest> {
     Ok(m)
 }
 
-pub fn download_installer(url: &str, dest: &Path) -> Result<()> {
-    download_to(url, dest)
+/// Download an installer and require the file hash to match `InstallerSha256`.
+pub fn download_installer(installer: &Installer, dest: &Path) -> Result<()> {
+    if !is_sha256_hex(&installer.sha256) {
+        bail!("The WinGet manifest does not include a valid InstallerSha256; refusing to download.");
+    }
+    download_to(&installer.url, dest)?;
+    verify_installer_sha256(dest, &installer.sha256)
 }
 
 #[cfg(test)]
@@ -350,12 +400,31 @@ mod tests {
         assert_eq!(x64.url, "https://7-zip.org/a/7z2501-x64.exe");
         assert_eq!(x64.silent, "/S");
         assert_eq!(x64.scope, "machine", "root scope inherited");
+        assert_eq!(x64.sha256, "78afa2a1c773caf3cf7edf62f857d2a8a5da55fb0fff5da416074c0d28b2b55f");
         let msi = &m.installers[5];
         assert!(msi.is_msi());
         assert_eq!(msi.product_code, "{23170F69-40C1-2702-2501-000001000000}");
+        assert_eq!(msi.sha256, "e7eb0b7ed5efa4e087b7b17f191797f7af5b7f442d1290c66f3a21777005ef57");
         let best = m.best_for("x64").unwrap();
         assert_eq!(m.installers[best].architecture, "x64");
         assert_eq!(m.vendor_and_name(), ("7zip".to_string(), "7zip".to_string()));
+    }
+
+    #[test]
+    fn verifies_sha256_and_rejects_mismatch() {
+        let dir = std::env::temp_dir().join("de-winget-hash");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("installer.bin");
+        std::fs::write(&path, b"hello-winget").unwrap();
+        let got = file_sha256_hex(&path).unwrap();
+        assert_eq!(got.len(), 64);
+        verify_installer_sha256(&path, &got).unwrap();
+        assert!(path.is_file());
+        let err = verify_installer_sha256(&path, "0000000000000000000000000000000000000000000000000000000000000000").unwrap_err();
+        assert!(err.to_string().contains("SHA-256 mismatch"));
+        assert!(!path.is_file(), "mismatched download must be discarded");
+        assert!(verify_installer_sha256(Path::new("missing"), "not-a-hash").is_err());
     }
 
     #[test]
