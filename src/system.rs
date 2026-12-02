@@ -323,19 +323,27 @@ fn parse_syntax_output(bytes: &[u8]) -> Result<Vec<(i64, u32, String)>> {
         .collect())
 }
 
+/// Escape text for embedding in a Windows Sandbox `.wsb` XML document.
+fn wsb_xml_escape(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// Fill the sandbox template with the project path (XML-escaped).
+pub fn render_sandbox_wsb(template: &str, project_folder: &Path) -> String {
+    let mut folder = project_folder.to_string_lossy().to_string();
+    if !folder.ends_with('\\') {
+        folder.push('\\');
+    }
+    let folder = wsb_xml_escape(&folder);
+    template.lines().map(|l| l.replace("$(ProjectPath)", &folder) + "\r\n").collect()
+}
+
 /// Write `Windows Sandbox.wsb` into the project folder and launch it.
 pub fn start_sandbox(template: &Path, project_folder: &Path) -> Result<()> {
     ensure_windows()?;
     let tpl = std::fs::read_to_string(template)
         .map_err(|e| anyhow!("Can't read the Windows Sandbox template {}: {e}", template.display()))?;
-    let mut folder = project_folder.to_string_lossy().to_string();
-    if !folder.ends_with('\\') {
-        folder.push('\\');
-    }
-    let content: String = tpl
-        .lines()
-        .map(|l| l.replace("$(ProjectPath)", &folder) + "\r\n")
-        .collect();
+    let content = render_sandbox_wsb(&tpl, project_folder);
     let wsb = project_folder.join("Windows Sandbox.wsb");
     std::fs::write(&wsb, content)?;
     open::that_detached(&wsb).map_err(|e| anyhow!("Can't start Windows Sandbox: {e}"))
@@ -471,5 +479,13 @@ mod tests {
     #[test]
     fn quoting() {
         assert_eq!(ps_quote("O'Neil"), "'O''Neil'");
+    }
+
+    #[test]
+    fn sandbox_wsb_escapes_xml_specials_in_path() {
+        let tpl = "<HostFolder>$(ProjectPath)</HostFolder>\n";
+        let got = render_sandbox_wsb(tpl, Path::new(r"C:\Apps\Foo & Bar<Baz>"));
+        assert!(got.contains("<HostFolder>C:\\Apps\\Foo &amp; Bar&lt;Baz&gt;\\</HostFolder>"), "{got}");
+        assert!(!got.contains("Foo & Bar"));
     }
 }
