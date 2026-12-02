@@ -9,6 +9,13 @@ use std::path::Path;
 
 use crate::catalog::{Catalog, CUSTOM_SCRIPT};
 use crate::project::{keys, Action, DeploymentType, Project};
+use crate::system::ps_quote;
+
+/// Escape a value for a PowerShell single-quoted string (the surrounding quotes are
+/// already in the template).
+fn ps_escape_single(s: &str) -> String {
+    s.replace('\'', "''")
+}
 
 const CRLF: &str = "\r\n";
 
@@ -78,8 +85,12 @@ pub fn build_script(actions: &[Action], catalog: &Catalog) -> String {
                     if value == "1" {
                         out.push_str(&format!(" -{parameter}"));
                     }
+                } else if enclosing.is_empty() {
+                    // Non-string types (numbers, enums, …) are emitted bare.
+                    out.push_str(&format!(" -{parameter} {value}"));
                 } else {
-                    out.push_str(&format!(" -{parameter} {enclosing}{value}{enclosing}"));
+                    // Prefer single quotes so `$()` / variable expansion cannot run.
+                    out.push_str(&format!(" -{parameter} {}", ps_quote(value)));
                 }
             }
         }
@@ -102,13 +113,13 @@ pub fn render_template(template: &str, project: &Project, catalog: &Catalog, tod
     for line in template.split('\n') {
         let line = line.strip_suffix('\r').unwrap_or(line);
         let line = line
-            .replace("<ProductPublisher>", project.setting(keys::APP_VENDOR))
-            .replace("<ProductName>", project.setting(keys::APP_NAME))
-            .replace("<ProductVersion>", project.setting(keys::APP_VERSION))
-            .replace("<ProductLanguage>", project.setting(keys::APP_LANGUAGE))
-            .replace("<ProductArchitecture>", project.setting(keys::APP_ARCH))
-            .replace("<ScriptDate>", today)
-            .replace("<ScriptAuthor>", project.setting(keys::APP_AUTHOR))
+            .replace("<ProductPublisher>", &ps_escape_single(project.setting(keys::APP_VENDOR)))
+            .replace("<ProductName>", &ps_escape_single(project.setting(keys::APP_NAME)))
+            .replace("<ProductVersion>", &ps_escape_single(project.setting(keys::APP_VERSION)))
+            .replace("<ProductLanguage>", &ps_escape_single(project.setting(keys::APP_LANGUAGE)))
+            .replace("<ProductArchitecture>", &ps_escape_single(project.setting(keys::APP_ARCH)))
+            .replace("<ScriptDate>", &ps_escape_single(today))
+            .replace("<ScriptAuthor>", &ps_escape_single(project.setting(keys::APP_AUTHOR)))
             .replace("<InstallationPart>", &install)
             .replace("<UninstallPart>", &uninstall)
             .replace("<RepairPart>", &repair);
@@ -215,9 +226,42 @@ mod tests {
         let s = build_script(&[a, b, c], &catalog);
         assert_eq!(
             s,
-            "\r\n    # Run setup\r\n    if ($true) { \r\n      $result = Start-ADTProcess -ErrorAction SilentlyContinue -FilePath \"setup.exe\" -NoWait\
+            "\r\n    # Run setup\r\n    if ($true) { \r\n      $result = Start-ADTProcess -ErrorAction SilentlyContinue -FilePath 'setup.exe' -NoWait\
              \r\n      # Hi\r\n      Write-Host 1\r\n      Write-Host 2\
              \r\n      }\r\n    Close-ADTInstallationProgress"
         );
+    }
+
+    #[test]
+    fn escapes_single_quotes_in_app_metadata_and_parameters() {
+        let Some(root) = repo() else { return };
+        let paths = AppPaths::with_root(&root);
+        let catalog = Catalog::load(&paths.psadt_database()).unwrap();
+        let a = Action {
+            id: 1,
+            command: "Start-ADTProcess".into(),
+            description: "Run".into(),
+            values: vec![
+                ("FilePath".into(), "Bob's Tool.exe".into()),
+                ("ArgumentList".into(), "a$(Get-Process)b".into()),
+            ],
+            ..Default::default()
+        };
+        let s = build_script(&[a], &catalog);
+        assert!(s.contains("-FilePath 'Bob''s Tool.exe'"), "{s}");
+        assert!(s.contains("-ArgumentList 'a$(Get-Process)b'"), "{s}");
+        assert!(!s.contains("-ArgumentList \""));
+
+        // Copy the demo project so we never mutate the shared Test DB.
+        let tmp = std::env::temp_dir().join("de-test-escape");
+        let _ = std::fs::remove_dir_all(&tmp);
+        crate::project::copy_dir_all(&paths.demo_project(), &tmp).unwrap();
+        let mut p = Project::open(&tmp.join("Invoke-AppDeployToolkit.db")).unwrap();
+        p.set_setting(keys::APP_NAME, "Bob's Tool").unwrap();
+        p.set_setting(keys::APP_VENDOR, "O'Neil").unwrap();
+        let tpl = "AppName = '<ProductName>'\nAppVendor = '<ProductPublisher>'\n";
+        let got = render_template(tpl, &p, &catalog, "2026-01-01").unwrap();
+        assert!(got.contains("AppName = 'Bob''s Tool'"), "{got}");
+        assert!(got.contains("AppVendor = 'O''Neil'"), "{got}");
     }
 }
