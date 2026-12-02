@@ -149,7 +149,7 @@ function Install-ADTDeployment
     $adtSession.InstallPhase = $adtSession.DeploymentType
 
     # Running the setup installer
-    Start-ADTProcess -ArgumentList "/S" -FilePath "Installer.exe"
+    Start-ADTProcess -ArgumentList '/S' -FilePath 'Installer.exe'
 
 
     ##================================================
@@ -189,7 +189,7 @@ function Uninstall-ADTDeployment
     ##================================================
     $adtSession.InstallPhase = $adtSession.DeploymentType
 
-    Start-ADTProcess -ArgumentList "/S" -FilePath "$envProgramFiles\7-Zip\Uninstall.exe"
+    Start-ADTProcess -ArgumentList '/S' -FilePath '$envProgramFiles\7-Zip\Uninstall.exe'
 
 
     ##================================================

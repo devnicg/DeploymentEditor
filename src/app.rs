@@ -711,13 +711,13 @@ impl DeploymentEditorApp {
                     "Start the installer",
                     &[("FilePath", &file), ("Action", "Install")],
                 )?;
-                if !info.product_code.is_empty() {
+                if crate::detection::is_guid(&info.product_code) {
                     project.add_action(
                         DeploymentType::Uninstall,
                         "Start-ADTMsiProcess",
                         "Run MSI uninstall",
                         "Start the uninstall",
-                        &[("ProductCode", &info.product_code), ("Action", "Uninstall")],
+                        &[("ProductCode", &crate::detection::normalize_guid(&info.product_code)), ("Action", "Uninstall")],
                     )?;
                 } else {
                     project.add_action(
@@ -1744,7 +1744,7 @@ pub fn create_winget_project(
     let mut project = Project::create(paths, folder)?;
     let file = format!("Installer.{ext}");
     std::fs::create_dir_all(project.files_folder())?;
-    crate::winget::download_installer(&ins.url, &project.files_folder().join(&file))?;
+    crate::winget::download_installer(ins, &project.files_folder().join(&file))?;
 
     let (vendor, name) = manifest.vendor_and_name();
     project.set_setting(keys::PROJECT_NAME, &format!("{name} {}", manifest.version))?;
@@ -1765,15 +1765,14 @@ pub fn create_winget_project(
         )?;
         let code = ins.product_code.trim();
         if crate::detection::is_guid(code) {
-            project.set_setting(crate::detection::PRODUCT_CODE_KEY, &crate::detection::normalize_guid(code))?;
-        }
-        if code.starts_with('{') {
+            let product_code = crate::detection::normalize_guid(code);
+            project.set_setting(crate::detection::PRODUCT_CODE_KEY, &product_code)?;
             project.add_action(
                 DeploymentType::Uninstall,
                 "Start-ADTMsiProcess",
                 "Run MSI uninstall",
                 "Uninstall by product code",
-                &[("ProductCode", code), ("Action", "Uninstall")],
+                &[("ProductCode", &product_code), ("Action", "Uninstall")],
             )?;
         }
     } else {

@@ -79,9 +79,14 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> 
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
         let p = e.path();
-        if p.is_dir() {
+        // Use symlink_metadata so junctions/symlinks are not followed (is_dir() would).
+        let meta = std::fs::symlink_metadata(&p).with_context(|| format!("Reading metadata for {}", p.display()))?;
+        if meta.file_type().is_symlink() {
+            continue;
+        }
+        if meta.is_dir() {
             collect_files(root, &p, out)?;
-        } else {
+        } else if meta.is_file() {
             let name = e.file_name().to_string_lossy().to_ascii_lowercase();
             let top_level = p.parent() == Some(root);
             if name.ends_with(".intunewin") || (top_level && EXCLUDED_FILES.contains(&name.as_str())) {
@@ -369,5 +374,38 @@ mod tests {
         let mut setup = Vec::new();
         inner.by_name("Files/setup.exe").unwrap().read_to_end(&mut setup).unwrap();
         assert_eq!(setup.len(), 100_000);
+    }
+
+    #[test]
+    fn zip_folder_skips_symlinks() {
+        let dir = std::env::temp_dir().join("de-symlink-zip");
+        let _ = std::fs::remove_dir_all(&dir);
+        let src = dir.join("src");
+        let outside = dir.join("outside.txt");
+        std::fs::create_dir_all(src.join("Files")).unwrap();
+        std::fs::write(src.join("keep.txt"), b"inside").unwrap();
+        std::fs::write(&outside, b"secret-outside").unwrap();
+        let link = src.join("escape.txt");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_file(&outside, &link).unwrap();
+        // Directory symlink that would recurse or leave the tree.
+        let link_dir = src.join("elsewhere");
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(dir.join(".."), &link_dir).unwrap();
+        #[cfg(windows)]
+        std::os::windows::fs::symlink_dir(dir.join(".."), &link_dir).unwrap();
+
+        let zip_path = dir.join("out.zip");
+        let n = zip_folder(&src, &zip_path, &mut |_, _| {}).unwrap();
+        assert_eq!(n, 1, "only the real file should be packaged");
+        let mut z = zip::ZipArchive::new(File::open(&zip_path).unwrap()).unwrap();
+        let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+        assert_eq!(names, ["keep.txt"]);
+        let mut body = String::new();
+        z.by_name("keep.txt").unwrap().read_to_string(&mut body).unwrap();
+        assert_eq!(body, "inside");
+        assert!(!names.iter().any(|n| n.contains("escape") || n.contains("elsewhere") || n.contains("secret")));
     }
 }
