@@ -1744,7 +1744,7 @@ pub fn create_winget_project(
     let mut project = Project::create(paths, folder)?;
     let file = format!("Installer.{ext}");
     std::fs::create_dir_all(project.files_folder())?;
-    crate::winget::download_installer(&ins.url, &project.files_folder().join(&file))?;
+    crate::winget::download_installer(ins, &project.files_folder().join(&file))?;
 
     let (vendor, name) = manifest.vendor_and_name();
     project.set_setting(keys::PROJECT_NAME, &format!("{name} {}", manifest.version))?;
