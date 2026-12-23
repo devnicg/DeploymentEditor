@@ -1,0 +1,62 @@
+# Deployment Editor behind a TLS-terminating reverse proxy.
+# Required: APP_BASE_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET,
+# SECRET_KEY, POSTGRES_PASSWORD.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?}
+      OIDC_ISSUER: ${OIDC_ISSUER:?}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+      OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-deployment-editor}
+      SECRET_KEY: ${SECRET_KEY:?}
+      DATABASE_URL: postgres://deploy:${POSTGRES_PASSWORD:?}@db:5432/deploy
+      PWSH_URL: http://syntax:8090/
+    volumes:
+      - data:/data
+    expose: ['8080']
+    depends_on:
+      db:
+        condition: service_healthy
+    networks: [default, syntax]
+
+  syntax:
+    build:
+      context: .
+      dockerfile: deploy/pwsh/Dockerfile
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    # An internal network: the parser has no way out.
+    networks: [syntax]
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: deploy
+      POSTGRES_DB: deploy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'deploy']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  data:
+  database:
+
+networks:
+  syntax:
+    internal: true

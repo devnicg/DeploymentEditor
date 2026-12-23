@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use anyhow::{bail, Context, Result};
 use base64::Engine;
+use sha2::{Digest, Sha256};
 
 #[derive(Clone)]
 pub struct Oidc {
@@ -45,6 +46,20 @@ fn required(name: &str) -> Result<String> {
     }
 }
 
+/// 32 random bytes in base64, or any random string of at least 32 characters
+/// (what deployment platforms usually generate).
+fn secret_key(value: &str) -> Result<[u8; 32]> {
+    if let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(value) {
+        if let Ok(key) = <[u8; 32]>::try_from(bytes) {
+            return Ok(key);
+        }
+    }
+    if value.len() < 32 {
+        bail!("SECRET_KEY must have at least 32 characters");
+    }
+    Ok(Sha256::digest(value.as_bytes()).into())
+}
+
 fn optional(name: &str, default: &str) -> String {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| default.to_string())
 }
@@ -59,10 +74,7 @@ impl Config {
         if !base_url.starts_with("https://") && !loopback_url {
             bail!("APP_BASE_URL must use https");
         }
-        let key = base64::engine::general_purpose::STANDARD
-            .decode(required("SECRET_KEY")?)
-            .context("SECRET_KEY must be base64")?;
-        let secret_key: [u8; 32] = key.try_into().ok().context("SECRET_KEY must decode to 32 bytes")?;
+        let secret_key = secret_key(&required("SECRET_KEY")?)?;
         let auth = if std::env::var("DEV_AUTH").as_deref() == Ok("1") {
             if !loopback_url || !bind.ip().is_loopback() {
                 bail!("DEV_AUTH is only allowed on a loopback address");

@@ -682,7 +682,7 @@ mod tests {
         );
         let zip = p.controller.parent().unwrap().join("package.zip");
         let mut z = zip::ZipArchive::new(std::fs::File::open(zip).unwrap()).unwrap();
-        let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+        let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().into_owned()).collect();
         assert!(names.contains(&"Invoke-AppDeployToolkit.exe".to_string()));
         assert!(names.contains(&"Files/setup.msi".to_string()));
         assert!(!names.iter().any(|n| n.ends_with(".db")));

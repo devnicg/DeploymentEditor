@@ -386,7 +386,8 @@ mod tests {
         assert_eq!(path.file_name().unwrap(), "Invoke-AppDeployToolkit.intunewin");
 
         let mut outer = zip::ZipArchive::new(File::open(&path).unwrap()).unwrap();
-        let names: Vec<String> = (0..outer.len()).map(|i| outer.by_index(i).unwrap().name().to_string()).collect();
+        let names: Vec<String> =
+            (0..outer.len()).map(|i| outer.by_index(i).unwrap().name().unwrap().into_owned()).collect();
         assert_eq!(
             names,
             ["IntuneWinPackage/Contents/IntunePackage.intunewin", "IntuneWinPackage/Metadata/Detection.xml"]
@@ -413,7 +414,7 @@ mod tests {
         assert_eq!(plain.len() as u64, tag("UnencryptedContentSize").parse::<u64>().unwrap());
         let mut inner = zip::ZipArchive::new(std::io::Cursor::new(plain)).unwrap();
         let mut inner_names: Vec<String> =
-            (0..inner.len()).map(|i| inner.by_index(i).unwrap().name().to_string()).collect();
+            (0..inner.len()).map(|i| inner.by_index(i).unwrap().name().unwrap().into_owned()).collect();
         inner_names.sort();
         assert_eq!(inner_names, ["Files/setup.exe", "Invoke-AppDeployToolkit.exe"], "editor files excluded");
         let mut setup = Vec::new();
@@ -446,7 +447,7 @@ mod tests {
         let n = zip_folder(&src, &zip_path, &mut |_, _| {}).unwrap();
         assert_eq!(n, 1, "only the real file should be packaged");
         let mut z = zip::ZipArchive::new(File::open(&zip_path).unwrap()).unwrap();
-        let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().to_string()).collect();
+        let names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().into_owned()).collect();
         assert_eq!(names, ["keep.txt"]);
         let mut body = String::new();
         z.by_name("keep.txt").unwrap().read_to_string(&mut body).unwrap();

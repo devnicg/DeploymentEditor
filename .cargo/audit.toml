@@ -1,0 +1,5 @@
+[advisories]
+# Marvin attack: timing leak in RSA *private key* operations. The server only
+# verifies ID token signatures with the provider's public key (via
+# openidconnect) and holds no RSA private key. No fixed release is usable yet.
+ignore = ["RUSTSEC-2023-0071"]

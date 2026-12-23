@@ -88,6 +88,7 @@ fn unpack(paths: &AppPaths, folder: &Path, zip: impl Read + Seek) -> Result<()> 
     // The project may sit inside one top-level folder.
     let prefix = archive
         .file_names()
+        .filter_map(std::result::Result::ok)
         .find_map(|n| {
             let n = n.replace('\\', "/");
             n.strip_suffix(DATABASE_FILE).filter(|p| p.is_empty() || p.matches('/').count() == 1).map(str::to_string)
@@ -98,7 +99,7 @@ fn unpack(paths: &AppPaths, folder: &Path, zip: impl Read + Seek) -> Result<()> 
     let mut total = 0u64;
     for i in 0..archive.len() {
         let mut entry = archive.by_index(i).map_err(ApiError::invalid)?;
-        let name = entry.name().replace('\\', "/");
+        let name = entry.name().map_err(ApiError::invalid)?.replace('\\', "/");
         let Some(relative) = name.strip_prefix(&prefix) else { continue };
         if relative.is_empty() || entry.is_dir() || entry.is_symlink() {
             continue;
