@@ -8,7 +8,7 @@ use crate::detection::DetectionRule;
 use crate::generator;
 use crate::pdf::{self, Font, Pdf, Rgb, CONTENT_W, MARGIN_L, PAGE_W};
 use crate::project::{keys, Action, DeploymentType, Project};
-use crate::ui::intune_upload::IntuneAppSettings;
+use crate::intune::IntuneAppSettings;
 use crate::validate::{Issue, Severity};
 
 const BRAND: Rgb = Rgb::hex(0x157EFB);

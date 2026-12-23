@@ -1,0 +1,8 @@
+[package]
+name = "de-api"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+de-core.workspace = true

@@ -12,15 +12,16 @@
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, bail, Context, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::intunewin::EncryptedPackage;
+use crate::project::{keys, Project};
 
 pub const DEFAULT_PUBLIC_CLIENT_ID: &str = "14d82eec-204b-4c2f-b7e8-296a70dab67e"; // Microsoft Graph Command Line Tools
 pub const SCOPE_DELEGATED: &str = "https://graph.microsoft.com/DeviceManagementApps.ReadWrite.All offline_access";
 pub const SCOPE_APP: &str = "https://graph.microsoft.com/.default";
 const CHUNK_SIZE: usize = 6 * 1024 * 1024;
-const KEYRING_SERVICE: &str = "DeploymentEditor-Intune";
 
 // ---------------------------------------------------------------------------- endpoints & http
 
@@ -306,22 +307,6 @@ pub fn device_code_wait(ep: &Endpoints, tenant: &str, client_id: &str, prompt: &
             Some(_) => bail!("Sign-in failed: {}", aad_error(&v)),
         }
     }
-}
-
-/// Client secret storage in the Windows Credential Manager (best effort).
-pub fn stored_secret(tenant: &str, client_id: &str) -> Option<String> {
-    keyring::Entry::new(KEYRING_SERVICE, &format!("{}/{}", tenant.trim(), client_id.trim())).ok()?.get_password().ok()
-}
-
-pub fn store_secret(tenant: &str, client_id: &str, secret: Option<&str>) -> Result<()> {
-    let entry = keyring::Entry::new(KEYRING_SERVICE, &format!("{}/{}", tenant.trim(), client_id.trim()))?;
-    match secret {
-        Some(s) => entry.set_password(s)?,
-        None => {
-            let _ = entry.delete_credential();
-        }
-    }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------- graph client
@@ -730,6 +715,101 @@ pub fn upload(
     )?;
     progress(1.0, "Upload complete".into());
     Ok(app_id)
+}
+
+// ---------------------------------------------------------------------------- per-project settings
+
+/// Project setting that stores [`IntuneAppSettings`] as JSON.
+pub const SETTINGS_KEY: &str = "Intune_App";
+/// Project setting with the ID of the app created in Intune.
+pub const APP_ID_KEY: &str = "Intune_AppId";
+
+/// Per-project app settings (stored as JSON in the project database).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct IntuneAppSettings {
+    pub display_name: String,
+    pub description: String,
+    pub publisher: String,
+    pub version: String,
+    pub developer: String,
+    pub notes: String,
+    pub install_cmd: String,
+    pub uninstall_cmd: String,
+    pub run_as_system: bool,
+    pub restart_behavior: String,
+    pub max_runtime_minutes: u32,
+    pub allow_available_uninstall: bool,
+    pub architectures: String,
+    pub min_os: String,
+    pub use_icon: bool,
+}
+
+impl Default for IntuneAppSettings {
+    fn default() -> Self {
+        Self {
+            display_name: String::new(),
+            description: "Uploaded by Deployment Editor (TUGI.CH)".into(),
+            publisher: String::new(),
+            version: String::new(),
+            developer: String::new(),
+            notes: String::new(),
+            install_cmd: "Invoke-AppDeployToolkit.exe -DeploymentType Install -DeployMode Silent".into(),
+            uninstall_cmd: "Invoke-AppDeployToolkit.exe -DeploymentType Uninstall -DeployMode Silent".into(),
+            run_as_system: true,
+            restart_behavior: "suppress".into(),
+            max_runtime_minutes: 60,
+            allow_available_uninstall: true,
+            architectures: "x64".into(),
+            min_os: MinOs::W11_21H2.graph().into(),
+            use_icon: true,
+        }
+    }
+}
+
+impl IntuneAppSettings {
+    pub fn for_project(p: &Project) -> Self {
+        let mut s: IntuneAppSettings = serde_json::from_str(p.setting(SETTINGS_KEY)).unwrap_or_default();
+        // Name / version always follow the project (they change with every new version).
+        let vendor = p.setting(keys::APP_VENDOR).trim();
+        let name = p.setting(keys::APP_NAME).trim();
+        let version = p.setting(keys::APP_VERSION).trim();
+        let arch = p.setting(keys::APP_ARCH).trim();
+        s.display_name = [vendor, name, version, arch].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+        s.publisher = if vendor.is_empty() { s.publisher } else { vendor.to_string() };
+        s.version = version.to_string();
+        if p.setting(SETTINGS_KEY).is_empty() {
+            s.architectures = match arch.to_ascii_lowercase().as_str() {
+                "x86" => "x86",
+                "arm64" => "arm64",
+                "x64" => "x64",
+                _ => "x64,x86",
+            }
+            .into();
+        }
+        s
+    }
+
+    pub fn spec(&self, detection: Vec<serde_json::Value>, icon_png: Option<Vec<u8>>) -> AppSpec {
+        AppSpec {
+            display_name: self.display_name.clone(),
+            description: self.description.clone(),
+            publisher: self.publisher.clone(),
+            version: self.version.clone(),
+            developer: self.developer.clone(),
+            notes: self.notes.clone(),
+            install_cmd: self.install_cmd.clone(),
+            uninstall_cmd: self.uninstall_cmd.clone(),
+            run_as_system: self.run_as_system,
+            restart_behavior: self.restart_behavior.clone(),
+            max_runtime_minutes: self.max_runtime_minutes,
+            allow_available_uninstall: self.allow_available_uninstall,
+            architectures: self.architectures.clone(),
+            min_os: MinOs::from_key(&self.min_os).unwrap_or(MinOs::W11_21H2),
+            detection,
+            icon_png: if self.use_icon { icon_png } else { None },
+        }
+    }
 }
 
 #[cfg(test)]

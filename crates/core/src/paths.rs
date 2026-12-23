@@ -40,10 +40,7 @@ impl AppPaths {
         // (older checkouts had them in `<repo>`).
         if cfg!(debug_assertions) {
             let manifest = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-            candidates.push(manifest.clone());
-            if let Some(parent) = manifest.parent() {
-                candidates.push(parent.to_path_buf());
-            }
+            candidates.extend(manifest.ancestors().take(3).map(Path::to_path_buf));
         }
         let root = candidates
             .iter()
@@ -53,7 +50,6 @@ impl AppPaths {
         Self { root }
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn with_root(root: impl AsRef<Path>) -> Self {
         Self { root: root.as_ref().to_path_buf() }
     }

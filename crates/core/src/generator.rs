@@ -9,7 +9,7 @@ use std::path::Path;
 
 use crate::catalog::{Catalog, CUSTOM_SCRIPT};
 use crate::project::{keys, Action, DeploymentType, Project};
-use crate::system::ps_quote;
+use crate::ps::ps_quote;
 
 /// Escape a value for a PowerShell single-quoted string (the surrounding quotes are
 /// already in the template).

@@ -3,32 +3,19 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
-mod catalog;
-mod condition;
-mod detection;
-mod generator;
-mod highlight;
 mod intune;
-mod intunewin;
-mod logs;
-mod paths;
-mod pdf;
-mod pdf_metrics;
-mod plugins;
-mod project;
-mod remote;
-mod report;
+mod winget;
+mod highlight;
 mod system;
 mod theme;
-mod validate;
 mod ui;
 mod widgets;
-mod winget;
 
+use de_core::{catalog, condition, detection, generator, intunewin, logs, paths, plugins, project, remote, report, validate};
 use eframe::egui;
 
 fn load_icon() -> Option<egui::IconData> {
-    let bytes = include_bytes!("../assets/icon.png");
+    let bytes = include_bytes!("../../../assets/icon.png");
     let img = image::load_from_memory(bytes).ok()?.into_rgba8();
     let (w, h) = img.dimensions();
     Some(egui::IconData { rgba: img.into_raw(), width: w, height: h })
