@@ -1,7 +1,8 @@
 # Deployment Editor behind a TLS-terminating reverse proxy, using the images
 # published by CI. Build locally with: docker compose -f compose.yaml -f compose.build.yaml build
 # Required: APP_BASE_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET,
-# SECRET_KEY, POSTGRES_PASSWORD.
+# SERVICE_PASSWORD_64_APP (at least 32 random characters) and
+# SERVICE_PASSWORD_POSTGRES (letters and digits). Coolify generates the last two.
 services:
   app:
     image: ghcr.io/devnicg/deploymenteditor:${IMAGE_TAG:-latest}
@@ -16,8 +17,8 @@ services:
       OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?}
       OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
       OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-deployment-editor}
-      SECRET_KEY: ${SECRET_KEY:?}
-      DATABASE_URL: postgres://deploy:${POSTGRES_PASSWORD:?}@db:5432/deploy
+      SECRET_KEY: ${SERVICE_PASSWORD_64_APP:?}
+      DATABASE_URL: postgres://deploy:${SERVICE_PASSWORD_POSTGRES:?}@db:5432/deploy
       PWSH_URL: http://syntax:8090/
     volumes:
       - data:/data
@@ -45,7 +46,7 @@ services:
     environment:
       POSTGRES_USER: deploy
       POSTGRES_DB: deploy
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:?}
     volumes:
       - database:/var/lib/postgresql/data
     healthcheck:

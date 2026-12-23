@@ -66,8 +66,8 @@ jobs:
           OIDC_ISSUER: https://example.invalid
           OIDC_CLIENT_ID: ci
           OIDC_CLIENT_SECRET: ci
-          SECRET_KEY: ci
-          POSTGRES_PASSWORD: ci
+          SERVICE_PASSWORD_64_APP: ci
+          SERVICE_PASSWORD_POSTGRES: ci
 
   publish:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stoic-gates-l1iqw8')
