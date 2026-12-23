@@ -6,7 +6,12 @@ $limit = 4MB
 $listener = [System.Net.HttpListener]::new()
 $listener.Prefixes.Add('http://*:8090/')
 $listener.Start()
-Write-Output '{"level":"INFO","message":"syntax check listening"}'
+# Report whether this container can reach the internet; it should not.
+$client = [System.Net.Sockets.TcpClient]::new()
+try { $egress = $client.ConnectAsync('1.1.1.1', 443).Wait(3000) -and $client.Connected }
+catch { $egress = $false }
+finally { $client.Dispose() }
+Write-Output ('{"level":"INFO","message":"syntax check listening","egress":' + "$egress".ToLower() + '}')
 while ($listener.IsListening) {
     $context = $listener.GetContext()
     $response = $context.Response
