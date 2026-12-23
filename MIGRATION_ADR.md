@@ -105,7 +105,7 @@ sign-in, search and upload (cancellable), remote preparation.
 
 ## 3. Feature parity matrix
 
-"Win" marks features that depend on D1. Every row's test status is **not started**.
+"Win" marks features that depend on D1. The status of the web version is recorded in 3.7.
 
 ### 3.1 Start screen and project lifecycle
 
@@ -187,6 +187,33 @@ sign-in, search and upload (cancellable), remote preparation.
 Ctrl+S, O, K, G, P, D, E, Z, Y, Shift+Z, Alt+Up/Down, arrows, Delete, F1, F5, F7 are kept, with the
 browser default suppressed inside the editor. **Ctrl+N is reserved by most browsers**, so new project
 becomes Alt+N. Text fields keep native undo.
+
+### 3.7 Status of the web version (2026-12-23)
+
+Tested by: **E** browser test, **S** API smoke test run during development, **U** unit tests of the
+shared core, **M** built but not yet exercised against the real external service or on Windows.
+
+| Area | Status | Tested by |
+|---|---|---|
+| Sign-in, sessions, CSRF, owner isolation | built | E (development sign-in), M (identity provider) |
+| Projects: new, demo, duplicate, delete, import, export | built | E, S |
+| MSI / EXE / WinGet import, file manager, file drop | built | U, M |
+| Editor: library, sequences, inspector, undo/redo, palette, shortcuts | built | E, S, U |
+| Condition builder, preview, checks | built | E, U |
+| PowerShell syntax check (parse-only sidecar) | built | run by hand |
+| Detection rule, PDF documentation, `.intunewin` | built | S, U |
+| Intune sign-in, app search and upload | built | M |
+| Run kit: this PC, Sandbox, remote | built | E (download), M (on Windows) |
+| Log reader | built | U, M |
+
+Changes against the plan above:
+
+- Routes: the editor is one page (`/p/:id`) with dialogs; `/logs` is separate.
+- Contracts are generated with `ts-rs` from the Rust types; there is no OpenAPI document (`utoipa`).
+- Jobs are kept in memory, not in a database queue: a restart loses running jobs.
+- Deferred: PSScriptAnalyzer rules, per-user snippets and branding assets, executables list,
+  full-screen script editor, Revert button (use undo), inspector "only set" filter and parameter search.
+- `chrono` is unmaintained (RUSTSEC-2026-0543, no known vulnerability); replace it later.
 
 ## 4. Threat model
 
