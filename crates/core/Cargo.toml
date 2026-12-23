@@ -21,7 +21,7 @@ cbc = { version = "0.1", features = ["alloc"] }
 hmac = "0.12"
 flate2 = "1"
 image = { version = "0.25", default-features = false, features = ["png"] }
-ts-rs = { version = "11", optional = true }
+ts-rs = { version = "12", optional = true }
 
 [features]
 ts = ["dep:ts-rs"]

@@ -4,4 +4,4 @@ export type SyntaxError = {
 /**
  * Step ID, or 0 for the generated deployment script.
  */
-id: bigint, line: number, message: string, };
+id: number, line: number, message: string, };

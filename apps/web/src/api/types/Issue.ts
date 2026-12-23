@@ -2,4 +2,4 @@
 import type { DeploymentType } from "./DeploymentType";
 import type { Severity } from "./Severity";
 
-export type Issue = { severity: Severity, dt: DeploymentType | null, action_id: bigint | null, step: number | null, action_name: string, message: string, };
+export type Issue = { severity: Severity, dt: DeploymentType | null, action_id: number | null, step: number | null, action_name: string, message: string, };

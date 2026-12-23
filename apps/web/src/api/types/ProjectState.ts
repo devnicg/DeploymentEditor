@@ -10,8 +10,8 @@ export type ProjectState = { id: string,
 /**
  * Send this back with every operation; stale editors get a conflict.
  */
-revision: bigint, settings: ProjectSettings, sequences: Sequences, issues: Array<Issue>, detection: DetectionRule | null, detection_problems: Array<string>, suggestions: Array<Suggestion>, intune: IntuneAppSettings, undo_label: string | null, redo_label: string | null, 
+revision: number, settings: ProjectSettings, sequences: Sequences, issues: Array<Issue>, detection: DetectionRule | null, detection_problems: Array<string>, suggestions: Array<Suggestion>, intune: IntuneAppSettings, undo_label: string | null, redo_label: string | null, 
 /**
  * The step created by the operation, so the editor can select it.
  */
-added: bigint | null, };
+added: number | null, };

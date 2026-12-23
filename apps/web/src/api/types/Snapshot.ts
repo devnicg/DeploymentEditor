@@ -3,4 +3,4 @@
 /**
  * Full copy of a project's editable tables, used by undo / redo.
  */
-export type Snapshot = { actions: Array<[bigint, bigint | null, string | null, string | null, bigint | null, string | null, bigint | null, string | null, string | null, string | null]>, values: Array<[bigint | null, string | null, string | null]>, settings: Array<[string, string | null]>, };
+export type Snapshot = { actions: Array<[number, number | null, string | null, string | null, number | null, string | null, number | null, string | null, string | null, string | null]>, values: Array<[number | null, string | null, string | null]>, settings: Array<[string, string | null]>, };

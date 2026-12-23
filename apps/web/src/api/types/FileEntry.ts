@@ -4,4 +4,4 @@ export type FileEntry = {
 /**
  * Relative to the project folder, with `/` separators.
  */
-path: string, dir: boolean, size: bigint, };
+path: string, dir: boolean, size: number, };

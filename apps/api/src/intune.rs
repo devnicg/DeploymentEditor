@@ -153,7 +153,7 @@ pub async fn apps(State(app): State<App>, s: Session, Query(q): Query<Named>) ->
 
 #[derive(Deserialize, ts_rs::TS)]
 #[ts(export)]
-pub struct Upload {
+pub struct IntuneUpload {
     pub app: IntuneAppSettings,
     /// Update this app instead of creating a new one.
     pub existing: Option<String>,
@@ -165,7 +165,7 @@ pub async fn upload(
     State(app): State<App>,
     s: Session,
     Path(id): Path<Uuid>,
-    Json(req): Json<Upload>,
+    Json(req): Json<IntuneUpload>,
 ) -> Result<Json<JobStatus>> {
     let existing = match &req.existing {
         Some(e) if !de_core::detection::is_guid(e) => return Err(ApiError::Invalid("Unknown Intune app.".into())),
