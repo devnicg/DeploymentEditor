@@ -1,2 +1,9 @@
 /target
 *.pdb
+node_modules/
+apps/web/dist/
+test-results/
+playwright-report/
+# Installed locally with `npx impeccable install`
+.claude/
+.impeccable/

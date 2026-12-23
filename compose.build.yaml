@@ -1,0 +1,9 @@
+services:
+  app:
+    build: .
+    pull_policy: build
+  syntax:
+    build:
+      context: .
+      dockerfile: deploy/pwsh/Dockerfile
+    pull_policy: build

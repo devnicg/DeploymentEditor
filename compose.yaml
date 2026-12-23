@@ -1,0 +1,66 @@
+# Deployment Editor behind a TLS-terminating reverse proxy, using the images
+# published by CI. Build locally with: docker compose -f compose.yaml -f compose.build.yaml build
+# Required: APP_BASE_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET,
+# SERVICE_PASSWORD_64_APP (at least 32 random characters) and
+# SERVICE_PASSWORD_POSTGRES (letters and digits). Coolify generates the last two.
+services:
+  app:
+    image: ghcr.io/devnicg/deploymenteditor:${IMAGE_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    environment:
+      APP_BASE_URL: ${APP_BASE_URL:?}
+      OIDC_ISSUER: ${OIDC_ISSUER:?}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:?}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:?}
+      OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-deployment-editor}
+      SECRET_KEY: ${SERVICE_PASSWORD_64_APP:?}
+      DATABASE_URL: postgres://deploy:${SERVICE_PASSWORD_POSTGRES:?}@db:5432/deploy
+      PWSH_SOCKET: /run/syntax/parser.sock
+    volumes:
+      - data:/data
+      - parser:/run/syntax
+    expose: ['8080']
+    depends_on:
+      db:
+        condition: service_healthy
+      # Starts first, so the socket volume gets its owner.
+      syntax:
+        condition: service_started
+
+  syntax:
+    image: ghcr.io/devnicg/deploymenteditor-syntax:${IMAGE_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ['/tmp']
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    mem_limit: 512m
+    # No network at all: the parser only reads and writes its socket.
+    network_mode: none
+    volumes:
+      - parser:/run/syntax
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: deploy
+      POSTGRES_DB: deploy
+      POSTGRES_PASSWORD: ${SERVICE_PASSWORD_POSTGRES:?}
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'deploy']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  data:
+  database:
+  parser:
