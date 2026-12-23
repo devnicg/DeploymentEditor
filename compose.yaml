@@ -19,14 +19,17 @@ services:
       OIDC_REQUIRED_ROLE: ${OIDC_REQUIRED_ROLE:-deployment-editor}
       SECRET_KEY: ${SERVICE_PASSWORD_64_APP:?}
       DATABASE_URL: postgres://deploy:${SERVICE_PASSWORD_POSTGRES:?}@db:5432/deploy
-      PWSH_URL: http://syntax:8090/
+      PWSH_SOCKET: /run/syntax/parser.sock
     volumes:
       - data:/data
+      - parser:/run/syntax
     expose: ['8080']
     depends_on:
       db:
         condition: service_healthy
-    networks: [default, syntax]
+      # Starts first, so the socket volume gets its owner.
+      syntax:
+        condition: service_started
 
   syntax:
     image: ghcr.io/devnicg/deploymenteditor-syntax:${IMAGE_TAG:-latest}
@@ -37,8 +40,10 @@ services:
     cap_drop: [ALL]
     security_opt: ['no-new-privileges:true']
     mem_limit: 512m
-    # An internal network: the parser has no way out.
-    networks: [syntax]
+    # No network at all: the parser only reads and writes its socket.
+    network_mode: none
+    volumes:
+      - parser:/run/syntax
 
   db:
     image: postgres:17-alpine
@@ -58,7 +63,4 @@ services:
 volumes:
   data:
   database:
-
-networks:
-  syntax:
-    internal: true
+  parser:

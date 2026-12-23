@@ -96,7 +96,7 @@ pub async fn catalog(State(app): State<App>, _: Session) -> Result<Json<CatalogV
                 .collect(),
         })
         .collect();
-    Ok(Json(CatalogView { commands, snippets, syntax_check: app.config.pwsh_url.is_some() }))
+    Ok(Json(CatalogView { commands, snippets, syntax_check: app.config.pwsh_socket.is_some() }))
 }
 
 /// Write `Invoke-AppDeployToolkit.ps1` from the current sequence.
@@ -134,11 +134,29 @@ pub struct SyntaxError {
     pub message: String,
 }
 
+/// The parser has no network; it listens on a socket in a shared volume.
+/// One request per connection: write, close our side, read the answer.
+#[cfg(unix)]
+async fn ask_parser(socket: &std::path::Path, request: &[u8]) -> std::io::Result<Vec<u8>> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut stream = tokio::net::UnixStream::connect(socket).await?;
+    stream.write_all(request).await?;
+    stream.shutdown().await?;
+    let mut answer = Vec::new();
+    stream.take(4 << 20).read_to_end(&mut answer).await?;
+    Ok(answer)
+}
+
+#[cfg(not(unix))]
+async fn ask_parser(_: &std::path::Path, _: &[u8]) -> std::io::Result<Vec<u8>> {
+    Err(std::io::ErrorKind::Unsupported.into())
+}
+
 /// Parse the script and every custom script with PowerShell (parse only).
 pub async fn syntax(State(app): State<App>, s: Session, UrlPath(id): UrlPath<Uuid>) -> Result<Json<Vec<SyntaxError>>> {
-    let url = app
+    let socket = app
         .config
-        .pwsh_url
+        .pwsh_socket
         .clone()
         .ok_or_else(|| ApiError::Unavailable("The syntax check is not configured.".into()))?;
     let project = access(&app, &s, id).await?;
@@ -158,21 +176,15 @@ pub async fn syntax(State(app): State<App>, s: Session, UrlPath(id): UrlPath<Uui
         Ok(items.into_iter().map(|(id, code)| serde_json::json!({ "id": id, "code": code })).collect::<Vec<_>>())
     })
     .await?;
-    let unavailable = |e: reqwest::Error| {
-        tracing::warn!(error = %e, "syntax check service failed");
-        ApiError::Unavailable("The syntax check is not responding.".into())
-    };
-    let body = reqwest::Client::new()
-        .post(url)
-        .timeout(std::time::Duration::from_secs(30))
-        .json(&items)
-        .send()
+    let request = serde_json::to_vec(&items).map_err(anyhow::Error::from)?;
+    let body = tokio::time::timeout(std::time::Duration::from_secs(30), ask_parser(&socket, &request))
         .await
-        .and_then(|r| r.error_for_status())
-        .map_err(unavailable)?
-        .bytes()
-        .await
-        .map_err(unavailable)?;
+        .map_err(std::io::Error::from)
+        .and_then(|r| r)
+        .map_err(|e| {
+            tracing::warn!(error = %e, "syntax check service failed");
+            ApiError::Unavailable("The syntax check is not responding.".into())
+        })?;
     let errors = de_core::ps::parse_syntax_output(&body)?;
     Ok(Json(errors.into_iter().map(|(id, line, message)| SyntaxError { id, line, message }).collect()))
 }
