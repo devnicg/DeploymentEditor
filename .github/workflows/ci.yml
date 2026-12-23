@@ -60,7 +60,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - run: docker compose build
+      - run: docker compose -f compose.yaml -f compose.build.yaml build
         env:
           APP_BASE_URL: https://example.invalid
           OIDC_ISSUER: https://example.invalid
@@ -68,3 +68,23 @@ jobs:
           OIDC_CLIENT_SECRET: ci
           SECRET_KEY: ci
           POSTGRES_PASSWORD: ci
+
+  publish:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stoic-gates-l1iqw8')
+    needs: [test, supply-chain, image]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.ref == 'refs/heads/main' && 'latest' || 'preview' }}
+      REGISTRY: ghcr.io/devnicg
+      SOURCE: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - run: |
+          docker build --label "$SOURCE" -t "$REGISTRY/deploymenteditor:$TAG" .
+          docker build --label "$SOURCE" -t "$REGISTRY/deploymenteditor-syntax:$TAG" -f deploy/pwsh/Dockerfile .
+          docker push "$REGISTRY/deploymenteditor:$TAG"
+          docker push "$REGISTRY/deploymenteditor-syntax:$TAG"

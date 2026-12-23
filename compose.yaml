@@ -1,9 +1,11 @@
-# Deployment Editor behind a TLS-terminating reverse proxy.
+# Deployment Editor behind a TLS-terminating reverse proxy, using the images
+# published by CI. Build locally with: docker compose -f compose.yaml -f compose.build.yaml build
 # Required: APP_BASE_URL, OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET,
 # SECRET_KEY, POSTGRES_PASSWORD.
 services:
   app:
-    build: .
+    image: ghcr.io/devnicg/deploymenteditor:${IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     read_only: true
     cap_drop: [ALL]
@@ -26,9 +28,8 @@ services:
     networks: [default, syntax]
 
   syntax:
-    build:
-      context: .
-      dockerfile: deploy/pwsh/Dockerfile
+    image: ghcr.io/devnicg/deploymenteditor-syntax:${IMAGE_TAG:-latest}
+    pull_policy: always
     restart: unless-stopped
     read_only: true
     tmpfs: ['/tmp']
