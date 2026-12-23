@@ -21,7 +21,8 @@ const RED: Rgb = Rgb::hex(0xC42B1C);
 const AMBER: Rgb = Rgb::hex(0xB46A00);
 const WHITE: Rgb = Rgb(1.0, 1.0, 1.0);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct ReportOptions {
     pub include_disabled: bool,
     pub include_code: bool,

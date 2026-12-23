@@ -74,7 +74,7 @@ fn random_bytes<const N: usize>() -> Result<[u8; N]> {
     Ok(buf)
 }
 
-fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> {
+fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>, editor_files: bool) -> Result<()> {
     let mut entries: Vec<_> = std::fs::read_dir(dir).with_context(|| format!("Reading {}", dir.display()))?.flatten().collect();
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
@@ -85,11 +85,11 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> 
             continue;
         }
         if meta.is_dir() {
-            collect_files(root, &p, out)?;
+            collect_files(root, &p, out, editor_files)?;
         } else if meta.is_file() {
             let name = e.file_name().to_string_lossy().to_ascii_lowercase();
             let top_level = p.parent() == Some(root);
-            if name.ends_with(".intunewin") || (top_level && EXCLUDED_FILES.contains(&name.as_str())) {
+            if name.ends_with(".intunewin") || (!editor_files && top_level && EXCLUDED_FILES.contains(&name.as_str())) {
                 continue;
             }
             out.push(p);
@@ -100,8 +100,18 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>) -> Result<()> 
 
 /// Zip `folder` (contents only, `/` separators) into `target`. Returns the number of files.
 pub fn zip_folder(folder: &Path, target: &Path, progress: &mut dyn FnMut(usize, usize)) -> Result<usize> {
+    zip_filtered(folder, target, false, progress)
+}
+
+/// Like [`zip_folder`] but keeps the editor files (project database, template),
+/// so the result can be opened again.
+pub fn zip_project(folder: &Path, target: &Path) -> Result<usize> {
+    zip_filtered(folder, target, true, &mut |_, _| {})
+}
+
+fn zip_filtered(folder: &Path, target: &Path, editor_files: bool, progress: &mut dyn FnMut(usize, usize)) -> Result<usize> {
     let mut files = Vec::new();
-    collect_files(folder, folder, &mut files)?;
+    collect_files(folder, folder, &mut files, editor_files)?;
     let out = File::create(target).with_context(|| format!("Creating {}", target.display()))?;
     let mut zip = zip::ZipWriter::new(BufWriter::new(out));
     let options = zip::write::SimpleFileOptions::default()

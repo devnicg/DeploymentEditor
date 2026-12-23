@@ -103,7 +103,11 @@ pub fn load_snippets(dir: &Path) -> Vec<Snippet> {
 /// Read a text file the way PureBasic's `ReadStringFormat()` did: honour a BOM
 /// (UTF-8 / UTF-16 LE / BE), otherwise assume UTF-8. Line endings are CRLF.
 pub fn read_text_file(path: &Path) -> std::io::Result<String> {
-    let bytes = fs::read(path)?;
+    Ok(decode_text(&fs::read(path)?))
+}
+
+/// [`read_text_file`] for bytes that are already in memory.
+pub fn decode_text(bytes: &[u8]) -> String {
     let text = if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
         String::from_utf8_lossy(&bytes[3..]).to_string()
     } else if bytes.starts_with(&[0xFF, 0xFE]) {
@@ -113,9 +117,9 @@ pub fn read_text_file(path: &Path) -> std::io::Result<String> {
         let u: Vec<u16> = bytes[2..].chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect();
         String::from_utf16_lossy(&u)
     } else {
-        String::from_utf8_lossy(&bytes).to_string()
+        String::from_utf8_lossy(bytes).to_string()
     };
-    Ok(to_crlf(&text))
+    to_crlf(&text)
 }
 
 pub fn to_crlf(s: &str) -> String {

@@ -22,6 +22,7 @@ use crate::project::DeploymentType;
 use crate::ps::ps_quote;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Method {
     Auto,
     WinRm,
@@ -53,6 +54,7 @@ impl Method {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
 pub struct RemoteOptions {
     /// Computer names, separated by new lines, commas or spaces.
@@ -518,6 +520,37 @@ pub fn prepare(project_folder: &Path, title: &str, opts: &RemoteOptions, work_ro
     });
     write_ps(&controller, &script)?;
     Ok(Prepared { controller, computers })
+}
+
+/// Like [`prepare`], but every path in the controller is relative to the script,
+/// so `out` can be downloaded and run on any computer. `out` receives
+/// `Run-Remote.ps1`, `DE-Run.ps1` and `package.zip`.
+pub fn prepare_portable(project_folder: &Path, title: &str, opts: &RemoteOptions, out: &Path) -> Result<Vec<String>> {
+    let computers = computer_list(&opts.computers)?;
+    let mut opts = opts.clone();
+    opts.remote_dir = check_remote_dir(&opts.remote_dir)?;
+    if !DEPLOY_MODES.contains(&opts.deploy_mode.as_str()) {
+        bail!("Unknown deploy mode \"{}\".", opts.deploy_mode);
+    }
+    let dt = opts.deployment.unwrap_or(DeploymentType::Installation);
+    let key = safe_name(title);
+    std::fs::create_dir_all(out)?;
+    crate::intunewin::zip_folder(project_folder, &out.join("package.zip"), &mut |_, _| {})?;
+    write_ps(&out.join("DE-Run.ps1"), &runner_script(dt, &opts.deploy_mode))?;
+    let script = controller_script(&ControllerInput {
+        title,
+        computers: &computers,
+        opts: &opts,
+        package_zip: Path::new("__DE_PACKAGE__"),
+        runner: Path::new("__DE_RUNNER__"),
+        local_logs: Path::new("__DE_LOGS__"),
+        project_key: &key,
+    })
+    .replace("'__DE_PACKAGE__'", "(Join-Path $PSScriptRoot 'package.zip')")
+    .replace("'__DE_RUNNER__'", "(Join-Path $PSScriptRoot 'DE-Run.ps1')")
+    .replace("'__DE_LOGS__'", "(Join-Path $PSScriptRoot 'RemoteLogs')");
+    write_ps(&out.join("Run-Remote.ps1"), &script)?;
+    Ok(computers)
 }
 
 /// Remove work folders of earlier runs (older than a day).

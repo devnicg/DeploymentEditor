@@ -784,24 +784,6 @@ impl DeploymentEditorApp {
         }
     }
 
-    /// "Set-ADTRegistryKey" -> "Set Registry Key"
-    pub fn new_action_name(command: &str) -> String {
-        let (verb, noun) = command.split_once('-').unwrap_or((command, ""));
-        let noun = noun.strip_prefix("ADT").unwrap_or(noun);
-        let mut words = String::new();
-        let chars: Vec<char> = noun.chars().collect();
-        for (i, c) in chars.iter().enumerate() {
-            let boundary = i > 0
-                && c.is_uppercase()
-                && (chars[i - 1].is_lowercase() || chars.get(i + 1).map(|n| n.is_lowercase()).unwrap_or(false));
-            if boundary {
-                words.push(' ');
-            }
-            words.push(*c);
-        }
-        format!("{verb} {words}").trim().to_string()
-    }
-
     fn after_add(&mut self, id: i64, tab: InspectorTab) {
         self.refresh();
         self.select(Some(id));
@@ -813,7 +795,7 @@ impl DeploymentEditorApp {
 
     pub fn add_command(&mut self, command: &str, name: Option<String>, values: Vec<(String, String)>) {
         self.commit_draft();
-        let name = name.unwrap_or_else(|| Self::new_action_name(command));
+        let name = name.unwrap_or_else(|| de_core::services::new_action_name(command));
         self.checkpoint(format!("Add \"{name}\""));
         let Some(project) = self.project.as_mut() else { return };
         let refs: Vec<(&str, &str)> = values.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
@@ -1796,18 +1778,6 @@ fn copy_installer(src: &Path, files_dir: &Path) -> anyhow::Result<String> {
     let name = src.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
     std::fs::copy(src, files_dir.join(&name))?;
     Ok(name)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::DeploymentEditorApp as A;
-    #[test]
-    fn friendly_names() {
-        assert_eq!(A::new_action_name("Set-ADTRegistryKey"), "Set Registry Key");
-        assert_eq!(A::new_action_name("Show-ADTInstallationWelcome"), "Show Installation Welcome");
-        assert_eq!(A::new_action_name("Start-ADTMsiProcess"), "Start Msi Process");
-        assert_eq!(A::new_action_name("ConvertTo-ADTNTAccountOrSID"), "ConvertTo NT Account Or SID");
-    }
 }
 
 /// "DirectX 12 · NVIDIA …" / "OpenGL · 4.6 Mesa …" for the About page.

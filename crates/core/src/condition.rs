@@ -3,14 +3,16 @@
 //! `Actions.Conditions`. Anything the builder does not recognise is kept as a
 //! "PowerShell expression" leaf, so hand-written conditions are never lost.
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum GroupMode {
     All,
     Any,
     None,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum Op {
     Eq,
     Ne,
@@ -57,7 +59,8 @@ impl Op {
 }
 
 /// Built-in PSADT booleans for the "Operating system" condition.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum SystemFlag {
     Is64Bit,
     IsWorkstationOS,
@@ -148,7 +151,9 @@ pub const PATH_VARIABLES: [(&str, &str); 10] = [
     ("$envAppData", "Roaming AppData of the user"),
 ];
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind")]
 pub enum Cond {
     /// `$name -op value`
     Variable { name: String, op: Op, value: String },
@@ -173,7 +178,8 @@ pub enum Cond {
     Expression { code: String },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum CondKind {
     Variable,
     System,
@@ -232,13 +238,16 @@ impl CondKind {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(tag = "node", content = "value")]
 pub enum Node {
     Group(Group),
     Leaf(Cond),
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Group {
     pub mode: GroupMode,
     pub children: Vec<Node>,

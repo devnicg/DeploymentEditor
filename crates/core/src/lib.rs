@@ -16,5 +16,6 @@ pub mod project;
 pub mod ps;
 pub mod remote;
 pub mod report;
+pub mod services;
 pub mod validate;
 pub mod winget;

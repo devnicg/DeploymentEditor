@@ -19,6 +19,7 @@ pub const SETUP_FILE: &str = "Invoke-AppDeployToolkit.exe";
 pub const DATABASE_VERSION: &str = "1.0.4";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub enum DeploymentType {
     Installation,
     Uninstall,
@@ -48,7 +49,8 @@ impl DeploymentType {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Action {
     pub id: i64,
     pub step: i64,
@@ -98,7 +100,8 @@ pub mod keys {
     pub const DATABASE_VERSION: &str = "Database_Version";
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct ProjectSettings {
     pub project_name: String,
     pub app_name: String,
@@ -577,7 +580,8 @@ impl Project {
 }
 
 /// Full copy of a project's editable tables, used by undo / redo.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[allow(clippy::type_complexity)]
 pub struct Snapshot {
     actions: Vec<(i64, Option<i64>, Option<String>, Option<String>, Option<i64>, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>)>,

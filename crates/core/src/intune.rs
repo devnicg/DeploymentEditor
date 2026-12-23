@@ -540,7 +540,8 @@ pub fn app_body(spec: &AppSpec, setup_file: &str, include_content_fields: bool) 
     body
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct ExistingApp {
     pub id: String,
     pub display_name: String,
@@ -726,6 +727,7 @@ pub const APP_ID_KEY: &str = "Intune_AppId";
 
 /// Per-project app settings (stored as JSON in the project database).
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(default)]
 pub struct IntuneAppSettings {
     pub display_name: String,

@@ -7,7 +7,8 @@ use std::path::Path;
 
 pub const CUSTOM_SCRIPT: &str = "#CustomScript";
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[allow(dead_code)] // `category` is part of the database schema, kept for future grouping
 pub struct CommandInfo {
     pub name: String,
@@ -16,7 +17,8 @@ pub struct CommandInfo {
     pub description: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct ParameterInfo {
     pub name: String,
     pub ptype: String,

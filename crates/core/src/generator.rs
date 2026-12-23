@@ -30,7 +30,7 @@ pub fn build_script(actions: &[Action], catalog: &Catalog) -> String {
         // still yields one row with an empty parameter.
         let empty = [(String::new(), String::new())];
         let rows: &[(String, String)] = if action.values.is_empty() { &empty } else { &action.values };
-        let description = action.description.replace(CRLF, "").replace('\n', "");
+        let description = action.description.replace(['\r', '\n'], "");
 
         for (i, (parameter, value)) in rows.iter().enumerate() {
             let ptype = catalog.parameter_type(&action.command, parameter);
