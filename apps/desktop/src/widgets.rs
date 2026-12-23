@@ -1,8 +1,6 @@
 //! Custom-painted controls: ribbon buttons, groups, chips, segmented controls.
 
-use eframe::egui::{
-    self, Align2, Color32, CornerRadius, FontId, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2,
-};
+use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Rect, Response, Sense, Stroke, StrokeKind, Ui, Vec2};
 
 use crate::theme::{icon_font, semibold, Palette};
 
@@ -83,8 +81,6 @@ impl From<IconText> for egui::WidgetText {
     }
 }
 
-
-
 pub fn palette(ui: &Ui) -> Palette {
     ui.ctx().data(|d| d.get_temp::<Palette>(egui::Id::new("palette"))).unwrap_or_else(Palette::light)
 }
@@ -156,13 +152,7 @@ pub fn ribbon_small(ui: &mut Ui, icon: &str, label: &str, enabled: bool) -> Resp
             painter.rect_filled(rect, CornerRadius::same(4), p.hover);
         }
         let (ic, tc) = if enabled { (p.text_muted, p.text) } else { (p.text_faint, p.text_faint) };
-        painter.text(
-            egui::pos2(rect.left() + 13.0, rect.center().y),
-            Align2::CENTER_CENTER,
-            icon,
-            icon_font(15.0),
-            ic,
-        );
+        painter.text(egui::pos2(rect.left() + 13.0, rect.center().y), Align2::CENTER_CENTER, icon, icon_font(15.0), ic);
         painter.text(egui::pos2(rect.left() + 26.0, rect.center().y), Align2::LEFT_CENTER, label, font, tc);
     }
     resp

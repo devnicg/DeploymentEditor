@@ -8,14 +8,13 @@ use std::time::Instant;
 use eframe::egui::{self, CornerRadius, Stroke, Vec2};
 use egui_phosphor::regular as icon;
 
-use crate::intune::{IntuneAppSettings, APP_ID_KEY, SETTINGS_KEY};
 use crate::app::{Cmd, DeploymentEditorApp, JobMsg, ToastKind};
 use crate::detection::DetectionRule;
 use crate::intune::{self, Auth, DeviceCodePrompt, Endpoints, ExistingApp, Graph, MinOs, Token};
+use crate::intune::{IntuneAppSettings, APP_ID_KEY, SETTINGS_KEY};
 use crate::project::{keys, SETUP_FILE};
 use crate::theme::semibold;
 use crate::widgets::{field_label, it, muted, primary_button, secondary_button, segmented};
-
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Phase {
@@ -67,7 +66,12 @@ impl ConnCfg {
 }
 
 /// Sign in (reusing a cached token) and return a Graph client.
-fn connect(cfg: &ConnCfg, cached: Option<Token>, send: &dyn Fn(IntuneMsg), cancel: &AtomicBool) -> anyhow::Result<Graph> {
+fn connect(
+    cfg: &ConnCfg,
+    cached: Option<Token>,
+    send: &dyn Fn(IntuneMsg),
+    cancel: &AtomicBool,
+) -> anyhow::Result<Graph> {
     let ep = Endpoints::default();
     let auth = if cfg.use_secret {
         Auth::ClientSecret { tenant: cfg.tenant.clone(), client_id: cfg.client_id.clone(), secret: cfg.secret.clone() }
@@ -97,7 +101,11 @@ impl DeploymentEditorApp {
         ConnCfg {
             use_secret: f.use_secret,
             tenant: f.tenant.trim().to_string(),
-            client_id: if f.use_secret { f.client_id.trim().to_string() } else { f.public_client_id.trim().to_string() },
+            client_id: if f.use_secret {
+                f.client_id.trim().to_string()
+            } else {
+                f.public_client_id.trim().to_string()
+            },
             secret: f.secret.clone(),
         }
     }
@@ -198,7 +206,8 @@ impl DeploymentEditorApp {
         self.prefs.intune_use_secret = f.use_secret;
         self.prefs.intune_public_client_id = f.public_client_id.trim().to_string();
         if f.use_secret {
-            let res = intune::store_secret(&f.tenant, &f.client_id, if f.remember_secret { Some(&f.secret) } else { None });
+            let res =
+                intune::store_secret(&f.tenant, &f.client_id, if f.remember_secret { Some(&f.secret) } else { None });
             if let Err(e) = res {
                 self.status = format!("Could not store the client secret: {e}");
             }
@@ -273,7 +282,8 @@ impl DeploymentEditorApp {
                                     *t = found.clone();
                                 }
                             }
-                            f.search_error = list.is_empty().then(|| "No matching Win32 app found in Intune.".to_string());
+                            f.search_error =
+                                list.is_empty().then(|| "No matching Win32 app found in Intune.".to_string());
                             f.found = list;
                         }
                         Err(e) => {
@@ -392,10 +402,18 @@ impl DeploymentEditorApp {
         ui.add_space(2.0);
         ui.columns(2, |c| {
             field_label(&mut c[0], "Tenant ID", Some(if f.use_secret { "required" } else { "optional" }));
-            c[0].add(egui::TextEdit::singleline(&mut f.tenant).hint_text("contoso.onmicrosoft.com or GUID").desired_width(f32::INFINITY));
+            c[0].add(
+                egui::TextEdit::singleline(&mut f.tenant)
+                    .hint_text("contoso.onmicrosoft.com or GUID")
+                    .desired_width(f32::INFINITY),
+            );
             if f.use_secret {
                 field_label(&mut c[1], "Client ID", None);
-                c[1].add(egui::TextEdit::singleline(&mut f.client_id).hint_text("App registration (client) ID").desired_width(f32::INFINITY));
+                c[1].add(
+                    egui::TextEdit::singleline(&mut f.client_id)
+                        .hint_text("App registration (client) ID")
+                        .desired_width(f32::INFINITY),
+                );
             } else {
                 field_label(&mut c[1], "Client ID", Some("public client"));
                 c[1].add(egui::TextEdit::singleline(&mut f.public_client_id).desired_width(f32::INFINITY));
@@ -465,18 +483,22 @@ impl DeploymentEditorApp {
                 });
             });
             if !f.found.is_empty() {
-                egui::Frame::new().stroke(Stroke::new(1.0, p.border)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(4)).show(ui, |ui| {
-                    egui::ScrollArea::vertical().id_salt("found").max_height(130.0).show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        for a in &f.found {
-                            let sel = f.target.as_ref().map(|t| t.id == a.id).unwrap_or(false);
-                            let label = format!("{}   {}   {}", a.display_name, a.version, a.publisher);
-                            if ui.selectable_label(sel, label).clicked() {
-                                f.target = Some(a.clone());
+                egui::Frame::new()
+                    .stroke(Stroke::new(1.0, p.border))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(egui::Margin::same(4))
+                    .show(ui, |ui| {
+                        egui::ScrollArea::vertical().id_salt("found").max_height(130.0).show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            for a in &f.found {
+                                let sel = f.target.as_ref().map(|t| t.id == a.id).unwrap_or(false);
+                                let label = format!("{}   {}   {}", a.display_name, a.version, a.publisher);
+                                if ui.selectable_label(sel, label).clicked() {
+                                    f.target = Some(a.clone());
+                                }
                             }
-                        }
+                        });
                     });
-                });
             }
             if let Some(e) = &f.search_error {
                 ui.add(egui::Label::new(it(format!("{}  {e}", icon::WARNING)).size(12.0).color(p.warning)).wrap());
@@ -499,14 +521,19 @@ impl DeploymentEditorApp {
         });
         field_label(ui, "Description", None);
         ui.add(egui::TextEdit::multiline(&mut f.app.description).desired_rows(2).desired_width(f32::INFINITY));
-        ui.horizontal(|ui| {
-            match &f.icon {
-                Some(_) => {
-                    ui.checkbox(&mut f.app.use_icon, "Use Assets\\AppIcon.png as app icon");
-                }
-                None => {
-                    ui.label(it(format!("{}  No Assets\\AppIcon.png in the project — Intune shows a default icon.", icon::IMAGE)).size(12.0).color(p.text_muted));
-                }
+        ui.horizontal(|ui| match &f.icon {
+            Some(_) => {
+                ui.checkbox(&mut f.app.use_icon, "Use Assets\\AppIcon.png as app icon");
+            }
+            None => {
+                ui.label(
+                    it(format!(
+                        "{}  No Assets\\AppIcon.png in the project — Intune shows a default icon.",
+                        icon::IMAGE
+                    ))
+                    .size(12.0)
+                    .color(p.text_muted),
+                );
             }
         });
     }
@@ -514,16 +541,26 @@ impl DeploymentEditorApp {
     fn upload_program(&mut self, ui: &mut egui::Ui, f: &mut UploadForm) {
         section(ui, icon::TERMINAL_WINDOW, "Program & requirements");
         field_label(ui, "Install command", None);
-        ui.add(egui::TextEdit::singleline(&mut f.app.install_cmd).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
+        ui.add(
+            egui::TextEdit::singleline(&mut f.app.install_cmd)
+                .font(egui::TextStyle::Monospace)
+                .desired_width(f32::INFINITY),
+        );
         field_label(ui, "Uninstall command", None);
-        ui.add(egui::TextEdit::singleline(&mut f.app.uninstall_cmd).font(egui::TextStyle::Monospace).desired_width(f32::INFINITY));
+        ui.add(
+            egui::TextEdit::singleline(&mut f.app.uninstall_cmd)
+                .font(egui::TextStyle::Monospace)
+                .desired_width(f32::INFINITY),
+        );
         ui.add_space(2.0);
         egui::Grid::new("prog-grid").num_columns(4).spacing(Vec2::new(12.0, 6.0)).show(ui, |ui| {
             ui.label("Install behavior");
-            egui::ComboBox::from_id_salt("runas").selected_text(if f.app.run_as_system { "System" } else { "User" }).show_ui(ui, |ui| {
-                ui.selectable_value(&mut f.app.run_as_system, true, "System");
-                ui.selectable_value(&mut f.app.run_as_system, false, "User");
-            });
+            egui::ComboBox::from_id_salt("runas")
+                .selected_text(if f.app.run_as_system { "System" } else { "User" })
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(&mut f.app.run_as_system, true, "System");
+                    ui.selectable_value(&mut f.app.run_as_system, false, "User");
+                });
             ui.label("Restart");
             let restart = [
                 ("basedOnReturnCode", "Determine by return codes"),
@@ -531,7 +568,8 @@ impl DeploymentEditorApp {
                 ("allow", "App may force a restart"),
                 ("force", "Intune will force a restart"),
             ];
-            let current = restart.iter().find(|r| r.0 == f.app.restart_behavior).map(|r| r.1).unwrap_or("No specific action");
+            let current =
+                restart.iter().find(|r| r.0 == f.app.restart_behavior).map(|r| r.1).unwrap_or("No specific action");
             egui::ComboBox::from_id_salt("restart").selected_text(current).width(200.0).show_ui(ui, |ui| {
                 for (k, l) in restart {
                     ui.selectable_value(&mut f.app.restart_behavior, k.to_string(), l);
@@ -539,7 +577,13 @@ impl DeploymentEditorApp {
             });
             ui.end_row();
             ui.label("Architecture");
-            let archs = [("x64", "64-bit (x64)"), ("x86", "32-bit (x86)"), ("arm64", "ARM64"), ("x64,x86", "x64 + x86"), ("x64,x86,arm64", "All incl. ARM64")];
+            let archs = [
+                ("x64", "64-bit (x64)"),
+                ("x86", "32-bit (x86)"),
+                ("arm64", "ARM64"),
+                ("x64,x86", "x64 + x86"),
+                ("x64,x86,arm64", "All incl. ARM64"),
+            ];
             let current = archs.iter().find(|a| a.0 == f.app.architectures).map(|a| a.1).unwrap_or("x64");
             egui::ComboBox::from_id_salt("arch").selected_text(current).show_ui(ui, |ui| {
                 for (k, l) in archs {
@@ -575,7 +619,10 @@ impl DeploymentEditorApp {
                     ui.label(it(format!("{}  {}", icon::WARNING, r.problems().join(" "))).color(p.warning));
                 }
                 None => {
-                    ui.label(it(format!("{}  No detection rule yet — required for the upload.", icon::WARNING_CIRCLE)).color(p.danger));
+                    ui.label(
+                        it(format!("{}  No detection rule yet — required for the upload.", icon::WARNING_CIRCLE))
+                            .color(p.danger),
+                    );
                 }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -624,12 +671,20 @@ impl DeploymentEditorApp {
             }
             Phase::Edit | Phase::Failed(_) => {
                 if let Phase::Failed(e) = &f.phase {
-                    egui::Frame::new().fill(p.danger.gamma_multiply(0.1)).corner_radius(CornerRadius::same(8)).inner_margin(egui::Margin::same(10)).show(ui, |ui| {
-                        ui.set_width(ui.available_width());
-                        egui::ScrollArea::vertical().id_salt("err").max_height(110.0).show(ui, |ui| {
-                            ui.add(egui::Label::new(it(format!("{}  {e}", icon::WARNING_CIRCLE)).color(p.danger)).wrap().selectable(true));
+                    egui::Frame::new()
+                        .fill(p.danger.gamma_multiply(0.1))
+                        .corner_radius(CornerRadius::same(8))
+                        .inner_margin(egui::Margin::same(10))
+                        .show(ui, |ui| {
+                            ui.set_width(ui.available_width());
+                            egui::ScrollArea::vertical().id_salt("err").max_height(110.0).show(ui, |ui| {
+                                ui.add(
+                                    egui::Label::new(it(format!("{}  {e}", icon::WARNING_CIRCLE)).color(p.danger))
+                                        .wrap()
+                                        .selectable(true),
+                                );
+                            });
                         });
-                    });
                     ui.add_space(6.0);
                 }
                 let conn_ok = if f.use_secret {
@@ -666,7 +721,12 @@ fn section(ui: &mut egui::Ui, ic: &str, title: &str) {
     });
 }
 
-fn device_code_overlay(ctx: &egui::Context, code: &DeviceCodePrompt, p: &crate::theme::Palette, action: &mut Option<&'static str>) {
+fn device_code_overlay(
+    ctx: &egui::Context,
+    code: &DeviceCodePrompt,
+    p: &crate::theme::Palette,
+    action: &mut Option<&'static str>,
+) {
     egui::Modal::new(egui::Id::new("device-code")).show(ctx, |ui| {
         ui.set_width(460.0);
         ui.label(it(format!("{}  Sign in to Microsoft", icon::KEY)).font(semibold(18.0)));
@@ -674,7 +734,9 @@ fn device_code_overlay(ctx: &egui::Context, code: &DeviceCodePrompt, p: &crate::
         ui.label("Open the sign-in page and enter this code:");
         ui.add_space(8.0);
         ui.vertical_centered(|ui| {
-            ui.label(egui::RichText::new(&code.user_code).font(egui::FontId::monospace(30.0)).color(p.accent_text).strong());
+            ui.label(
+                egui::RichText::new(&code.user_code).font(egui::FontId::monospace(30.0)).color(p.accent_text).strong(),
+            );
         });
         ui.add_space(8.0);
         ui.horizontal(|ui| {

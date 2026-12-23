@@ -78,8 +78,28 @@ fn key_parameters(command: &str) -> &'static [&'static [&'static str]] {
 
 /// Programs that are found on the target machine's PATH.
 const SYSTEM_PROGRAMS: &[&str] = &[
-    "msiexec", "cmd", "powershell", "pwsh", "reg", "regsvr32", "rundll32", "sc", "net", "netsh", "dism", "wusa",
-    "icacls", "takeown", "taskkill", "robocopy", "xcopy", "schtasks", "bcdedit", "certutil", "wmic", "expand",
+    "msiexec",
+    "cmd",
+    "powershell",
+    "pwsh",
+    "reg",
+    "regsvr32",
+    "rundll32",
+    "sc",
+    "net",
+    "netsh",
+    "dism",
+    "wusa",
+    "icacls",
+    "takeown",
+    "taskkill",
+    "robocopy",
+    "xcopy",
+    "schtasks",
+    "bcdedit",
+    "certutil",
+    "wmic",
+    "expand",
 ];
 
 /// Finds unbalanced brackets / quotes in PowerShell code. Strings, comments and
@@ -223,7 +243,14 @@ fn is_relative_file(v: &str) -> bool {
         && !v.starts_with('(')
 }
 
-fn check_action(issues: &mut Vec<Issue>, dt: DeploymentType, idx: usize, a: &Action, catalog: &Catalog, project_folder: &Path) {
+fn check_action(
+    issues: &mut Vec<Issue>,
+    dt: DeploymentType,
+    idx: usize,
+    a: &Action,
+    catalog: &Catalog,
+    project_folder: &Path,
+) {
     let mut push = |sev: Severity, msg: String| issues.push(Issue::step(sev, dt, idx, a, msg));
 
     if a.is_custom_script() {
@@ -239,7 +266,11 @@ fn check_action(issues: &mut Vec<Issue>, dt: DeploymentType, idx: usize, a: &Act
         let set = |name: &str| {
             let v = a.value(name).trim().to_string();
             let is_switch = catalog.parameter(&a.command, name).map(|p| p.is_checkbox()).unwrap_or(false);
-            if is_switch { v == "1" } else { !v.is_empty() }
+            if is_switch {
+                v == "1"
+            } else {
+                !v.is_empty()
+            }
         };
         let curated = key_parameters(&a.command);
         for group in curated {
@@ -304,7 +335,9 @@ fn check_action(issues: &mut Vec<Issue>, dt: DeploymentType, idx: usize, a: &Act
                         .file_stem()
                         .map(|s| s.to_string_lossy().to_ascii_lowercase())
                         .unwrap_or_default();
-                    let is_system = a.command == "Start-ADTProcess" && !file.contains('\\') && SYSTEM_PROGRAMS.contains(&stem.as_str());
+                    let is_system = a.command == "Start-ADTProcess"
+                        && !file.contains('\\')
+                        && SYSTEM_PROGRAMS.contains(&stem.as_str());
                     if !is_system {
                         let sev = if a.command == "Start-ADTProcess" { Severity::Warning } else { Severity::Error };
                         push(sev, format!("\"{file}\" was not found in the Files folder of the project."));
@@ -334,7 +367,9 @@ fn check_action(issues: &mut Vec<Issue>, dt: DeploymentType, idx: usize, a: &Act
 pub fn validate(project: &Project, catalog: &Catalog) -> Vec<Issue> {
     let mut issues = Vec::new();
 
-    for (key, label) in [(keys::APP_NAME, "Application name"), (keys::APP_VERSION, "Version"), (keys::APP_VENDOR, "Vendor")] {
+    for (key, label) in
+        [(keys::APP_NAME, "Application name"), (keys::APP_VERSION, "Version"), (keys::APP_VENDOR, "Vendor")]
+    {
         if project.setting(key).trim().is_empty() {
             issues.push(Issue::project(Severity::Warning, format!("{label} is empty (Project settings).")));
         }
@@ -350,7 +385,10 @@ pub fn validate(project: &Project, catalog: &Catalog) -> Vec<Issue> {
             }),
             DeploymentType::Uninstall if enabled == 0 => issues.push(Issue {
                 dt: Some(dt),
-                ..Issue::project(Severity::Warning, "The uninstall sequence is empty — Intune needs a working uninstall.")
+                ..Issue::project(
+                    Severity::Warning,
+                    "The uninstall sequence is empty — Intune needs a working uninstall.",
+                )
             }),
             _ => {}
         }
@@ -362,7 +400,8 @@ pub fn validate(project: &Project, catalog: &Catalog) -> Vec<Issue> {
     }
 
     match DetectionRule::load(project) {
-        None => issues.push(Issue::project(Severity::Hint, "No detection rule yet — needed for Upload to Intune (Intune tab).")),
+        None => issues
+            .push(Issue::project(Severity::Hint, "No detection rule yet — needed for Upload to Intune (Intune tab).")),
         Some(rule) => {
             for p in rule.problems() {
                 issues.push(Issue::project(Severity::Warning, format!("Detection rule: {p}")));
@@ -438,7 +477,9 @@ mod tests {
         let missing = p.add_action(dt, "Start-ADTMsiProcess", "MSI", "", &[("FilePath", "nothere.msi")]).unwrap();
         let empty = p.add_action(dt, "New-ADTShortcut", "Shortcut", "", &[("LiteralPath", "x.lnk")]).unwrap();
         let script = p.add_action(dt, crate::catalog::CUSTOM_SCRIPT, "Script", "", &[("Script", "if ($a) {")]).unwrap();
-        let num = p.add_action(dt, "Show-ADTInstallationPrompt", "Prompt", "", &[("Message", "Hi"), ("Timeout", "abc")]).unwrap();
+        let num = p
+            .add_action(dt, "Show-ADTInstallationPrompt", "Prompt", "", &[("Message", "Hi"), ("Timeout", "abc")])
+            .unwrap();
         let disabled = p.add_action(dt, "New-ADTFolder", "Disabled", "", &[]).unwrap();
         p.set_disabled(disabled, true).unwrap();
         let mut a = p.action(ok).unwrap().unwrap();
@@ -447,7 +488,8 @@ mod tests {
         p.save_action(&a).unwrap();
 
         let issues = validate(&p, &catalog);
-        let for_id = |id: i64| issues.iter().filter(|i| i.action_id == Some(id) && i.severity == Severity::Error).count();
+        let for_id =
+            |id: i64| issues.iter().filter(|i| i.action_id == Some(id) && i.severity == Severity::Error).count();
         assert_eq!(for_id(ok), 2, "{issues:#?}"); // variable + condition
         assert_eq!(for_id(missing), 1);
         assert_eq!(for_id(empty), 1); // TargetPath

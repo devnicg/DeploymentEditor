@@ -1,8 +1,8 @@
 //! Colours, fonts and egui style for a Fluent / Office-like look.
 
 use eframe::egui::{
-    self, epaint::Shadow, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin,
-    Stroke, TextStyle, Visuals,
+    self, epaint::Shadow, Color32, CornerRadius, FontData, FontDefinitions, FontFamily, FontId, Margin, Stroke,
+    TextStyle, Visuals,
 };
 use std::sync::Arc;
 
@@ -186,25 +186,18 @@ pub fn apply_style(ctx: &egui::Context, p: &Palette) {
     visuals.window_fill = p.panel_bg;
     visuals.extreme_bg_color = p.input_bg;
     visuals.faint_bg_color = p.hover;
-    visuals.code_bg_color = if p.dark { Color32::from_rgb(0x1A, 0x1B, 0x1E) } else { Color32::from_rgb(0xF6, 0xF7, 0xF9) };
+    visuals.code_bg_color =
+        if p.dark { Color32::from_rgb(0x1A, 0x1B, 0x1E) } else { Color32::from_rgb(0xF6, 0xF7, 0xF9) };
     visuals.hyperlink_color = p.accent_text;
     visuals.selection.bg_fill = p.accent.gamma_multiply(if p.dark { 0.45 } else { 0.25 });
     visuals.selection.stroke = Stroke::new(1.0, p.accent);
     visuals.window_corner_radius = CornerRadius::same(10);
     visuals.menu_corner_radius = CornerRadius::same(8);
     visuals.window_stroke = Stroke::new(1.0, p.border);
-    visuals.window_shadow = Shadow {
-        offset: [0, 8],
-        blur: 28,
-        spread: 0,
-        color: Color32::from_black_alpha(if p.dark { 120 } else { 40 }),
-    };
-    visuals.popup_shadow = Shadow {
-        offset: [0, 4],
-        blur: 16,
-        spread: 0,
-        color: Color32::from_black_alpha(if p.dark { 100 } else { 30 }),
-    };
+    visuals.window_shadow =
+        Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(if p.dark { 120 } else { 40 }) };
+    visuals.popup_shadow =
+        Shadow { offset: [0, 4], blur: 16, spread: 0, color: Color32::from_black_alpha(if p.dark { 100 } else { 30 }) };
     visuals.override_text_color = Some(p.text);
 
     let w = &mut visuals.widgets;

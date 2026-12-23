@@ -17,8 +17,9 @@ const MAX_ROWS: i64 = 20_000;
 /// Copy the content of `untrusted` into `fresh`, which must be an empty
 /// project database.
 pub fn import_database(untrusted: &Path, fresh: &Path) -> Result<()> {
-    let src = Connection::open_with_flags(untrusted, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
-        .context("The file is not a project database.")?;
+    let src =
+        Connection::open_with_flags(untrusted, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX)
+            .context("The file is not a project database.")?;
     src.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
     src.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
 

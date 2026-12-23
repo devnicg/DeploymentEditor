@@ -1,5 +1,7 @@
 //! The ribbon body (groups of large and small buttons per tab).
 
+#![allow(clippy::type_complexity)]
+
 use eframe::egui::{self, Stroke};
 use egui_phosphor::regular as icon;
 
@@ -9,12 +11,42 @@ use crate::widgets::{it, ribbon_group, ribbon_large, ribbon_small, ribbon_stack,
 
 /// Quick-insert templates on the Insert tab: (icon, label, command, default name, values)
 pub const QUICK_INSERTS: &[(&str, &str, &str, &str, &[(&str, &str)])] = &[
-    (icon::APP_WINDOW, "Run EXE", "Start-ADTProcess", "Run installer", &[("FilePath", "setup.exe"), ("ArgumentList", "/S")]),
-    (icon::DISC, "Install MSI", "Start-ADTMsiProcess", "Install MSI package", &[("Action", "Install"), ("FilePath", "setup.msi")]),
+    (
+        icon::APP_WINDOW,
+        "Run EXE",
+        "Start-ADTProcess",
+        "Run installer",
+        &[("FilePath", "setup.exe"), ("ArgumentList", "/S")],
+    ),
+    (
+        icon::DISC,
+        "Install MSI",
+        "Start-ADTMsiProcess",
+        "Install MSI package",
+        &[("Action", "Install"), ("FilePath", "setup.msi")],
+    ),
     (icon::TRASH_SIMPLE, "Uninstall App", "Uninstall-ADTApplication", "Uninstall application", &[("Name", "")]),
-    (icon::LINK, "Shortcut", "New-ADTShortcut", "Create shortcut", &[("LiteralPath", "$envCommonDesktop\\App.lnk"), ("TargetPath", "")]),
-    (icon::TREE_STRUCTURE, "Registry Value", "Set-ADTRegistryKey", "Set registry value", &[("LiteralPath", "HKEY_LOCAL_MACHINE\\SOFTWARE\\"), ("Name", ""), ("Value", "")]),
-    (icon::FILES, "Copy File", "Copy-ADTFile", "Copy files", &[("Path", "$adtSession.DirFiles\\"), ("Destination", "")]),
+    (
+        icon::LINK,
+        "Shortcut",
+        "New-ADTShortcut",
+        "Create shortcut",
+        &[("LiteralPath", "$envCommonDesktop\\App.lnk"), ("TargetPath", "")],
+    ),
+    (
+        icon::TREE_STRUCTURE,
+        "Registry Value",
+        "Set-ADTRegistryKey",
+        "Set registry value",
+        &[("LiteralPath", "HKEY_LOCAL_MACHINE\\SOFTWARE\\"), ("Name", ""), ("Value", "")],
+    ),
+    (
+        icon::FILES,
+        "Copy File",
+        "Copy-ADTFile",
+        "Copy files",
+        &[("Path", "$adtSession.DirFiles\\"), ("Destination", "")],
+    ),
     (icon::FOLDER_PLUS, "New Folder", "New-ADTFolder", "Create folder", &[("LiteralPath", "")]),
     (icon::FILE_X, "Remove File", "Remove-ADTFile", "Remove file", &[("LiteralPath", "")]),
 ];
@@ -22,7 +54,13 @@ pub const QUICK_INSERTS: &[(&str, &str, &str, &str, &[(&str, &str)])] = &[
 pub const QUICK_DIALOGS: &[(&str, &str, &str, &str, &[(&str, &str)])] = &[
     (icon::HAND_WAVING, "Welcome", "Show-ADTInstallationWelcome", "Show welcome / close apps", &[]),
     (icon::SPINNER_GAP, "Progress", "Show-ADTInstallationProgress", "Show progress", &[]),
-    (icon::CHAT_TEXT, "Prompt", "Show-ADTInstallationPrompt", "Show prompt", &[("Message", ""), ("ButtonRightText", "OK")]),
+    (
+        icon::CHAT_TEXT,
+        "Prompt",
+        "Show-ADTInstallationPrompt",
+        "Show prompt",
+        &[("Message", ""), ("ButtonRightText", "OK")],
+    ),
     (icon::ARROW_CLOCKWISE, "Restart Prompt", "Show-ADTInstallationRestartPrompt", "Ask for restart", &[]),
 ];
 
@@ -38,21 +76,23 @@ impl DeploymentEditorApp {
                     .stroke(Stroke::new(1.0, p.border)),
             )
             .show(ui, |ui| {
-                egui::ScrollArea::horizontal().scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden).show(ui, |ui| {
-                    ui.horizontal_top(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        match self.ribbon_tab {
-                            RibbonTab::Home => self.ribbon_home(ui),
-                            RibbonTab::Insert => self.ribbon_insert(ui),
-                            RibbonTab::Run => self.ribbon_run(ui),
-                            RibbonTab::Project => self.ribbon_project(ui),
-                            RibbonTab::Intune => self.ribbon_intune(ui),
-                            RibbonTab::Tools => self.ribbon_tools(ui),
-                            RibbonTab::View => self.ribbon_view(ui),
-                            RibbonTab::Help => self.ribbon_help(ui),
-                        }
+                egui::ScrollArea::horizontal()
+                    .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::AlwaysHidden)
+                    .show(ui, |ui| {
+                        ui.horizontal_top(|ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            match self.ribbon_tab {
+                                RibbonTab::Home => self.ribbon_home(ui),
+                                RibbonTab::Insert => self.ribbon_insert(ui),
+                                RibbonTab::Run => self.ribbon_run(ui),
+                                RibbonTab::Project => self.ribbon_project(ui),
+                                RibbonTab::Intune => self.ribbon_intune(ui),
+                                RibbonTab::Tools => self.ribbon_tools(ui),
+                                RibbonTab::View => self.ribbon_view(ui),
+                                RibbonTab::Help => self.ribbon_help(ui),
+                            }
+                        });
                     });
-                });
             });
     }
 
@@ -69,7 +109,10 @@ impl DeploymentEditorApp {
                 self.cmds.push(Cmd::Save);
             }
             ribbon_stack(ui, |ui| {
-                if ribbon_small(ui, icon::GEAR_SIX, "Settings", true).on_hover_text("App name, version, vendor…").clicked() {
+                if ribbon_small(ui, icon::GEAR_SIX, "Settings", true)
+                    .on_hover_text("App name, version, vendor…")
+                    .clicked()
+                {
                     self.cmds.push(Cmd::ProjectSettings);
                 }
                 if ribbon_small(ui, icon::ARROWS_CLOCKWISE, "Reload", true).clicked() {
@@ -98,8 +141,14 @@ impl DeploymentEditorApp {
             {
                 self.cmds.push(Cmd::AddCustomScript);
             }
-            let snippets_resp = ribbon_large(ui, icon::BRACKETS_CURLY, &format!("Snippet {}", icon::CARET_DOWN), !self.snippets.is_empty(), false)
-                .on_hover_text("Insert a script from the Snippets folder");
+            let snippets_resp = ribbon_large(
+                ui,
+                icon::BRACKETS_CURLY,
+                &format!("Snippet {}", icon::CARET_DOWN),
+                !self.snippets.is_empty(),
+                false,
+            )
+            .on_hover_text("Insert a script from the Snippets folder");
             egui::Popup::menu(&snippets_resp).show(|ui| {
                 ui.set_min_width(240.0);
                 for (i, s) in self.snippets.iter().enumerate() {
@@ -134,7 +183,10 @@ impl DeploymentEditorApp {
                 if ribbon_small(ui, icon::TRASH, "Remove", has_sel).on_hover_text("Delete").clicked() {
                     self.cmds.push(Cmd::RemoveSelected);
                 }
-                if ribbon_small(ui, icon::QUESTION, "Command Help", has_sel || lib_cmd.is_some()).on_hover_text("F1").clicked() {
+                if ribbon_small(ui, icon::QUESTION, "Command Help", has_sel || lib_cmd.is_some())
+                    .on_hover_text("F1")
+                    .clicked()
+                {
                     self.cmds.push(Cmd::CommandHelp);
                 }
             });
@@ -188,7 +240,13 @@ impl DeploymentEditorApp {
             if ribbon_large(ui, icon::CODE, "Custom Script", true, false).clicked() {
                 self.cmds.push(Cmd::AddCustomScript);
             }
-            let r = ribbon_large(ui, icon::BRACKETS_CURLY, &format!("Snippet {}", icon::CARET_DOWN), !self.snippets.is_empty(), false);
+            let r = ribbon_large(
+                ui,
+                icon::BRACKETS_CURLY,
+                &format!("Snippet {}", icon::CARET_DOWN),
+                !self.snippets.is_empty(),
+                false,
+            );
             egui::Popup::menu(&r).show(|ui| {
                 ui.set_min_width(240.0);
                 for (i, s) in self.snippets.iter().enumerate() {
@@ -251,7 +309,9 @@ impl DeploymentEditorApp {
         });
         ribbon_group(ui, "Remote", |ui| {
             if ribbon_large(ui, icon::DESKTOP_TOWER, "Run on Remote", true, false)
-                .on_hover_text("Run on Remote Machine: copy the package to Windows computers and start the deployment there")
+                .on_hover_text(
+                    "Run on Remote Machine: copy the package to Windows computers and start the deployment there",
+                )
                 .clicked()
             {
                 self.cmds.push(Cmd::RemoteRun);
@@ -356,7 +416,8 @@ impl DeploymentEditorApp {
 
     fn ribbon_intune(&mut self, ui: &mut egui::Ui) {
         ribbon_group(ui, "Detection", |ui| {
-            let has_rule = self.project.as_ref().map(|p| crate::detection::DetectionRule::load(p).is_some()).unwrap_or(false);
+            let has_rule =
+                self.project.as_ref().map(|p| crate::detection::DetectionRule::load(p).is_some()).unwrap_or(false);
             let label = "Detection Rule";
             if ribbon_large(ui, icon::MAGNIFYING_GLASS, label, true, !has_rule)
                 .on_hover_text("How Intune detects that the app is installed")

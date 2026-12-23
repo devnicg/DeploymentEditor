@@ -44,9 +44,35 @@ fn colors(dark: bool) -> Colors {
 }
 
 const KEYWORDS: &[&str] = &[
-    "begin", "break", "catch", "class", "continue", "data", "do", "dynamicparam", "else", "elseif", "end",
-    "exit", "filter", "finally", "for", "foreach", "function", "if", "in", "param", "process", "return",
-    "switch", "throw", "trap", "try", "until", "using", "while",
+    "begin",
+    "break",
+    "catch",
+    "class",
+    "continue",
+    "data",
+    "do",
+    "dynamicparam",
+    "else",
+    "elseif",
+    "end",
+    "exit",
+    "filter",
+    "finally",
+    "for",
+    "foreach",
+    "function",
+    "if",
+    "in",
+    "param",
+    "process",
+    "return",
+    "switch",
+    "throw",
+    "trap",
+    "try",
+    "until",
+    "using",
+    "while",
 ];
 
 pub fn highlight_powershell(text: &str, font: FontId, dark: bool) -> LayoutJob {

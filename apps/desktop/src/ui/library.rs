@@ -85,11 +85,7 @@ impl DeploymentEditorApp {
         ui.horizontal(|ui| {
             ui.label(egui::RichText::new("Command Library").font(semibold(15.0)));
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                ui.label(
-                    it(format!("{}", self.catalog.visible_commands().count()))
-                        .size(11.5)
-                        .color(p.text_faint),
-                );
+                ui.label(it(format!("{}", self.catalog.visible_commands().count())).size(11.5).color(p.text_faint));
             });
         });
         ui.add_space(4.0);
@@ -105,7 +101,9 @@ impl DeploymentEditorApp {
         let all: Vec<(String, String, String)> = self
             .catalog
             .visible_commands()
-            .filter(|c| q.is_empty() || c.command.to_lowercase().contains(&q) || c.description.to_lowercase().contains(&q))
+            .filter(|c| {
+                q.is_empty() || c.command.to_lowercase().contains(&q) || c.description.to_lowercase().contains(&q)
+            })
             .map(|c| (c.command.clone(), c.name.clone(), c.description.clone()))
             .collect();
 

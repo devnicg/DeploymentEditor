@@ -72,7 +72,8 @@ pub enum FileCheck {
 }
 
 impl FileCheck {
-    pub const ALL: [FileCheck; 4] = [FileCheck::Exists, FileCheck::DoesNotExist, FileCheck::Version, FileCheck::SizeInMB];
+    pub const ALL: [FileCheck; 4] =
+        [FileCheck::Exists, FileCheck::DoesNotExist, FileCheck::Version, FileCheck::SizeInMB];
     pub fn graph(&self) -> &'static str {
         match self {
             FileCheck::Exists => "exists",
@@ -107,8 +108,13 @@ pub enum RegistryCheck {
 }
 
 impl RegistryCheck {
-    pub const ALL: [RegistryCheck; 5] =
-        [RegistryCheck::Exists, RegistryCheck::DoesNotExist, RegistryCheck::String, RegistryCheck::Integer, RegistryCheck::Version];
+    pub const ALL: [RegistryCheck; 5] = [
+        RegistryCheck::Exists,
+        RegistryCheck::DoesNotExist,
+        RegistryCheck::String,
+        RegistryCheck::Integer,
+        RegistryCheck::Version,
+    ];
     pub fn graph(&self) -> &'static str {
         match self {
             RegistryCheck::Exists => "exists",
@@ -139,9 +145,23 @@ pub enum DetectionRule {
     #[serde(rename_all = "camelCase")]
     Msi { product_code: String, version_operator: Operator, product_version: String },
     #[serde(rename_all = "camelCase")]
-    File { path: String, file_or_folder: String, check: FileCheck, operator: Operator, value: String, check_32bit: bool },
+    File {
+        path: String,
+        file_or_folder: String,
+        check: FileCheck,
+        operator: Operator,
+        value: String,
+        check_32bit: bool,
+    },
     #[serde(rename_all = "camelCase")]
-    Registry { key_path: String, value_name: String, check: RegistryCheck, operator: Operator, value: String, check_32bit: bool },
+    Registry {
+        key_path: String,
+        value_name: String,
+        check: RegistryCheck,
+        operator: Operator,
+        value: String,
+        check_32bit: bool,
+    },
     #[serde(rename_all = "camelCase")]
     Script { script: String, run_as_32bit: bool, enforce_signature_check: bool },
 }
@@ -187,7 +207,9 @@ impl RuleKind {
                 value: String::new(),
                 check_32bit: false,
             },
-            RuleKind::Script => DetectionRule::Script { script: String::new(), run_as_32bit: false, enforce_signature_check: false },
+            RuleKind::Script => {
+                DetectionRule::Script { script: String::new(), run_as_32bit: false, enforce_signature_check: false }
+            }
         }
     }
 }
@@ -207,7 +229,9 @@ pub fn normalize_guid(s: &str) -> String {
 
 fn looks_like_version(s: &str) -> bool {
     let s = s.trim();
-    !s.is_empty() && s.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())) && s.split('.').count() <= 4
+    !s.is_empty()
+        && s.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+        && s.split('.').count() <= 4
 }
 
 impl DetectionRule {
@@ -271,7 +295,10 @@ impl DetectionRule {
             }
             DetectionRule::Registry { key_path, check, operator, value, .. } => {
                 let k = key_path.trim().to_ascii_uppercase();
-                if !(k.starts_with("HKEY_LOCAL_MACHINE\\") || k.starts_with("HKEY_CURRENT_USER\\") || k.starts_with("HKEY_CLASSES_ROOT\\")) {
+                if !(k.starts_with("HKEY_LOCAL_MACHINE\\")
+                    || k.starts_with("HKEY_CURRENT_USER\\")
+                    || k.starts_with("HKEY_CLASSES_ROOT\\"))
+                {
                     out.push("The key path must start with HKEY_LOCAL_MACHINE\\ (or HKEY_CURRENT_USER\\).".into());
                 }
                 if check.needs_value() {
@@ -310,16 +337,25 @@ impl DetectionRule {
                     FileCheck::Version => format!("{full} version {} {value}", operator.symbol()),
                     FileCheck::SizeInMB => format!("{full} size {} {value} MB", operator.symbol()),
                 };
-                if *check_32bit { format!("{what} (32-bit view)") } else { what }
+                if *check_32bit {
+                    format!("{what} (32-bit view)")
+                } else {
+                    what
+                }
             }
             DetectionRule::Registry { key_path, value_name, check, operator, value, check_32bit } => {
-                let target = if value_name.is_empty() { key_path.clone() } else { format!("{key_path} → {value_name}") };
+                let target =
+                    if value_name.is_empty() { key_path.clone() } else { format!("{key_path} → {value_name}") };
                 let what = match check {
                     RegistryCheck::Exists => format!("{target} exists"),
                     RegistryCheck::DoesNotExist => format!("{target} does not exist"),
                     _ => format!("{target} {} {value}", operator.symbol()),
                 };
-                if *check_32bit { format!("{what} (32-bit view)") } else { what }
+                if *check_32bit {
+                    format!("{what} (32-bit view)")
+                } else {
+                    what
+                }
             }
             DetectionRule::Script { script, .. } => {
                 let lines = script.lines().filter(|l| !l.trim().is_empty()).count();
@@ -361,7 +397,8 @@ impl DetectionRule {
             DetectionRule::Script { script, run_as_32bit, enforce_signature_check } => {
                 use base64::Engine;
                 // Intune expects the script as base64 of the UTF-8 text.
-                let content = base64::engine::general_purpose::STANDARD.encode(crate::plugins::to_crlf(script).as_bytes());
+                let content =
+                    base64::engine::general_purpose::STANDARD.encode(crate::plugins::to_crlf(script).as_bytes());
                 json!({
                     "@odata.type": "#microsoft.graph.win32LobAppPowerShellScriptRule",
                     "ruleType": "detection",
@@ -419,7 +456,8 @@ pub fn to_intune_path(ps_path: &str) -> Option<String> {
 /// Convert `HKLM:\...`, `Registry::HKEY_...` or `HKLM\...` to `HKEY_LOCAL_MACHINE\...`.
 pub fn to_intune_registry_path(path: &str) -> Option<String> {
     let p = path.trim().trim_matches('"').trim_matches('\'');
-    let p = p.strip_prefix("Registry::").or_else(|| p.strip_prefix("Microsoft.PowerShell.Core\\Registry::")).unwrap_or(p);
+    let p =
+        p.strip_prefix("Registry::").or_else(|| p.strip_prefix("Microsoft.PowerShell.Core\\Registry::")).unwrap_or(p);
     let upper = p.to_ascii_uppercase();
     let (hive, rest) = if let Some(r) = upper.strip_prefix("HKLM:\\").or_else(|| upper.strip_prefix("HKLM\\")) {
         ("HKEY_LOCAL_MACHINE", &p[p.len() - r.len()..])
@@ -427,10 +465,9 @@ pub fn to_intune_registry_path(path: &str) -> Option<String> {
         ("HKEY_CURRENT_USER", &p[p.len() - r.len()..])
     } else if let Some(r) = upper.strip_prefix("HKEY_LOCAL_MACHINE\\") {
         ("HKEY_LOCAL_MACHINE", &p[p.len() - r.len()..])
-    } else if let Some(r) = upper.strip_prefix("HKEY_CURRENT_USER\\") {
-        ("HKEY_CURRENT_USER", &p[p.len() - r.len()..])
     } else {
-        return None;
+        let r = upper.strip_prefix("HKEY_CURRENT_USER\\")?;
+        ("HKEY_CURRENT_USER", &p[p.len() - r.len()..])
     };
     if rest.contains('$') {
         return None;
@@ -481,10 +518,7 @@ pub struct Suggestion {
 /// Rules derived from what the project already knows, best first.
 pub fn suggest(project: &Project) -> Vec<Suggestion> {
     let mut out: Vec<Suggestion> = Vec::new();
-    let all: Vec<Action> = DeploymentType::ALL
-        .iter()
-        .flat_map(|dt| project.actions(*dt).unwrap_or_default())
-        .collect();
+    let all: Vec<Action> = DeploymentType::ALL.iter().flat_map(|dt| project.actions(*dt).unwrap_or_default()).collect();
     let app_name = project.setting(keys::APP_NAME).trim().to_string();
     let app_version = project.setting(keys::APP_VERSION).trim().to_string();
 
@@ -507,7 +541,11 @@ pub fn suggest(project: &Project) -> Vec<Suggestion> {
         out.push(Suggestion {
             title: "MSI product code".into(),
             reason: format!("{code} — {why}"),
-            rule: DetectionRule::Msi { product_code: code, version_operator: Operator::NotConfigured, product_version: String::new() },
+            rule: DetectionRule::Msi {
+                product_code: code,
+                version_operator: Operator::NotConfigured,
+                product_version: String::new(),
+            },
         });
     }
 
@@ -551,7 +589,14 @@ pub fn suggest(project: &Project) -> Vec<Suggestion> {
             out.push(Suggestion {
                 title: "Registry value".into(),
                 reason: format!("written by step \"{}\"", a.name),
-                rule: DetectionRule::Registry { key_path: key, value_name: name, check, operator, value: cmp, check_32bit: false },
+                rule: DetectionRule::Registry {
+                    key_path: key,
+                    value_name: name,
+                    check,
+                    operator,
+                    value: cmp,
+                    check_32bit: false,
+                },
             });
         }
     }
@@ -588,8 +633,14 @@ mod tests {
 
     #[test]
     fn paths() {
-        assert_eq!(to_intune_path("$envProgramFiles\\7-Zip\\7zFM.exe").as_deref(), Some("%ProgramFiles%\\7-Zip\\7zFM.exe"));
-        assert_eq!(to_intune_path("$envProgramFilesX86\\App\\a.exe").as_deref(), Some("%ProgramFiles(x86)%\\App\\a.exe"));
+        assert_eq!(
+            to_intune_path("$envProgramFiles\\7-Zip\\7zFM.exe").as_deref(),
+            Some("%ProgramFiles%\\7-Zip\\7zFM.exe")
+        );
+        assert_eq!(
+            to_intune_path("$envProgramFilesX86\\App\\a.exe").as_deref(),
+            Some("%ProgramFiles(x86)%\\App\\a.exe")
+        );
         assert_eq!(to_intune_path("\"$env:ProgramFiles\\X\\x.exe\"").as_deref(), Some("%ProgramFiles%\\X\\x.exe"));
         assert_eq!(to_intune_path("$InstallationFolder\\7zFM.exe"), None);
         assert_eq!(
@@ -623,14 +674,29 @@ mod tests {
         assert_eq!(g["operator"], "greaterThanOrEqual");
         assert!(r.problems().is_empty());
 
-        let m = DetectionRule::Msi { product_code: "23170f69-40c1-2702-2501-000001000000".into(), version_operator: Operator::NotConfigured, product_version: String::new() };
+        let m = DetectionRule::Msi {
+            product_code: "23170f69-40c1-2702-2501-000001000000".into(),
+            version_operator: Operator::NotConfigured,
+            product_version: String::new(),
+        };
         let g = m.to_graph();
         assert_eq!(g["productCode"], "{23170F69-40C1-2702-2501-000001000000}");
         assert!(g["productVersion"].is_null());
 
-        let sc = DetectionRule::Script { script: uninstall_registry_script("7-Zip", "25.01"), run_as_32bit: false, enforce_signature_check: false };
+        let sc = DetectionRule::Script {
+            script: uninstall_registry_script("7-Zip", "25.01"),
+            run_as_32bit: false,
+            enforce_signature_check: false,
+        };
         assert!(!sc.to_graph()["scriptContent"].as_str().unwrap().is_empty());
-        let bad = DetectionRule::Registry { key_path: "SOFTWARE\\X".into(), value_name: String::new(), check: RegistryCheck::Integer, operator: Operator::NotConfigured, value: String::new(), check_32bit: false };
+        let bad = DetectionRule::Registry {
+            key_path: "SOFTWARE\\X".into(),
+            value_name: String::new(),
+            check: RegistryCheck::Integer,
+            operator: Operator::NotConfigured,
+            value: String::new(),
+            check_32bit: false,
+        };
         assert_eq!(bad.problems().len(), 3);
     }
 }

@@ -189,13 +189,19 @@ pub struct DetectionForm {
 
 pub enum Dialog {
     /// Problems list; `then` is the command to run on "Continue anyway".
-    Problems { then: Option<Box<Cmd>> },
+    Problems {
+        then: Option<Box<Cmd>>,
+    },
     Detection(DetectionForm),
     WinGet(WinGetForm),
     ProjectSettings(ProjectSettings),
     NewProject(NewProjectForm),
     ConfirmRemove(i64, String),
-    Message { title: String, body: String, error: bool },
+    Message {
+        title: String,
+        body: String,
+        error: bool,
+    },
     ExecutablesList(String),
     Plugins,
     ConfirmUnloadForPlugin(usize),
@@ -387,10 +393,7 @@ impl DeploymentEditorApp {
             Ok(c) => (c, None),
             Err(e) => (Catalog::default(), Some(format!("{e:#}"))),
         };
-        let prefs: Prefs = cc
-            .storage
-            .and_then(|s| eframe::get_value(s, PREFS_KEY))
-            .unwrap_or_default();
+        let prefs: Prefs = cc.storage.and_then(|s| eframe::get_value(s, PREFS_KEY)).unwrap_or_default();
         theme::install_fonts(&cc.egui_ctx);
         let palette = Palette::for_mode(prefs.dark_mode);
         theme::apply_style(&cc.egui_ctx, &palette);
@@ -702,7 +705,10 @@ impl DeploymentEditorApp {
                 project.set_setting(keys::APP_NAME, &info.product_name)?;
                 project.set_setting(keys::APP_AUTHOR, "MSI Import by Deployment Editor")?;
                 if crate::detection::is_guid(&info.product_code) {
-                    project.set_setting(crate::detection::PRODUCT_CODE_KEY, &crate::detection::normalize_guid(&info.product_code))?;
+                    project.set_setting(
+                        crate::detection::PRODUCT_CODE_KEY,
+                        &crate::detection::normalize_guid(&info.product_code),
+                    )?;
                 }
                 project.add_action(
                     DeploymentType::Installation,
@@ -717,7 +723,10 @@ impl DeploymentEditorApp {
                         "Start-ADTMsiProcess",
                         "Run MSI uninstall",
                         "Start the uninstall",
-                        &[("ProductCode", &crate::detection::normalize_guid(&info.product_code)), ("Action", "Uninstall")],
+                        &[
+                            ("ProductCode", &crate::detection::normalize_guid(&info.product_code)),
+                            ("Action", "Uninstall"),
+                        ],
                     )?;
                 } else {
                     project.add_action(
@@ -1039,7 +1048,10 @@ impl DeploymentEditorApp {
         match crate::detection::DetectionRule::save(p, rule) {
             Ok(()) => {
                 self.refresh();
-                self.toast(ToastKind::Success, if rule.is_some() { "Detection rule saved" } else { "Detection rule removed" });
+                self.toast(
+                    ToastKind::Success,
+                    if rule.is_some() { "Detection rule saved" } else { "Detection rule removed" },
+                );
             }
             Err(e) => self.error("Can't save the detection rule", format!("{e:#}")),
         }
@@ -1144,20 +1156,23 @@ impl DeploymentEditorApp {
         self.busy = Some("Creating Intune package…".into());
         std::thread::spawn(move || {
             let mut last = Instant::now();
-            let res = crate::intunewin::create_package_file(&folder, crate::project::SETUP_FILE, &dest, &mut |f, text| {
-                if last.elapsed().as_millis() > 150 {
-                    last = Instant::now();
-                    let _ = tx.send(JobMsg::Status(format!("{text} — {:.0} %", f * 100.0)));
-                    ctx.request_repaint();
-                }
-            });
+            let res =
+                crate::intunewin::create_package_file(&folder, crate::project::SETUP_FILE, &dest, &mut |f, text| {
+                    if last.elapsed().as_millis() > 150 {
+                        last = Instant::now();
+                        let _ = tx.send(JobMsg::Status(format!("{text} — {:.0} %", f * 100.0)));
+                        ctx.request_repaint();
+                    }
+                });
             let msg = match res {
                 Ok(path) => JobMsg::Done {
                     ok: true,
                     title: "Intune package created".into(),
                     body: format!("Intune package created: {}", path.display()),
                 },
-                Err(e) => JobMsg::Done { ok: false, title: "Intune package creation failed".into(), body: format!("{e:#}") },
+                Err(e) => {
+                    JobMsg::Done { ok: false, title: "Intune package creation failed".into(), body: format!("{e:#}") }
+                }
             };
             let _ = tx.send(msg);
             ctx.request_repaint();
@@ -1217,7 +1232,11 @@ impl DeploymentEditorApp {
         )
         .trim()
         .replace(['\\', '/', ':', '*', '?', '"', '<', '>', '|'], "_");
-        let name = if name.starts_with('-') || name.starts_with(' ') { "Installation procedure.pdf".to_string() } else { name };
+        let name = if name.starts_with('-') || name.starts_with(' ') {
+            "Installation procedure.pdf".to_string()
+        } else {
+            name
+        };
         let Some(path) = rfd::FileDialog::new()
             .set_title("Export documentation as PDF")
             .set_directory(&project.folder)
@@ -1340,7 +1359,10 @@ impl DeploymentEditorApp {
                             self.dialog = None;
                             self.open_project(&db);
                             self.generate(true);
-                            self.toast(ToastKind::Success, "WinGet import complete — installer downloaded and sequence created");
+                            self.toast(
+                                ToastKind::Success,
+                                "WinGet import complete — installer downloaded and sequence created",
+                            );
                         }
                         Err(e) => {
                             if let Some(Dialog::WinGet(f)) = self.dialog.as_mut() {
@@ -1374,9 +1396,8 @@ impl DeploymentEditorApp {
                         match res {
                             Ok(info) => {
                                 if form.name.trim().is_empty() || form.name == "New Import Project" {
-                                    form.name = format!("{} {}", info.product_name, info.product_version)
-                                        .trim()
-                                        .to_string();
+                                    form.name =
+                                        format!("{} {}", info.product_name, info.product_version).trim().to_string();
                                 }
                                 form.msi = Some(info);
                                 form.error = None;
@@ -1415,11 +1436,9 @@ impl DeploymentEditorApp {
         let Some(p) = &self.project else { return };
         let file = p.deployment_file();
         let res = match editor {
-            Editor::Ise => system::run_elevated(
-                Path::new("powershell_ise.exe"),
-                &format!("\"{}\"", file.display()),
-                &p.folder,
-            ),
+            Editor::Ise => {
+                system::run_elevated(Path::new("powershell_ise.exe"), &format!("\"{}\"", file.display()), &p.folder)
+            }
             Editor::NotepadPlusPlus => system::run_program("notepad++.exe", &file),
             Editor::VsCode => system::run_program("code", &file),
         };
@@ -1546,7 +1565,11 @@ impl DeploymentEditorApp {
                 }
             }
             Cmd::IntuneUpload => {
-                let running = self.upload.as_ref().map(|u| matches!(u.phase, crate::ui::intune_upload::Phase::Running { .. })).unwrap_or(false);
+                let running = self
+                    .upload
+                    .as_ref()
+                    .map(|u| matches!(u.phase, crate::ui::intune_upload::Phase::Running { .. }))
+                    .unwrap_or(false);
                 if running {
                     self.upload_hidden = false;
                 } else if !self.gated(&Cmd::IntuneUpload) {
@@ -1713,10 +1736,7 @@ pub fn create_winget_project(
     manifest: &crate::winget::Manifest,
     installer: usize,
 ) -> anyhow::Result<PathBuf> {
-    let ins = manifest
-        .installers
-        .get(installer)
-        .ok_or_else(|| anyhow::anyhow!("No installer selected."))?;
+    let ins = manifest.installers.get(installer).ok_or_else(|| anyhow::anyhow!("No installer selected."))?;
     let Some(ext) = ins.local_extension() else {
         anyhow::bail!(
             "The installer type '{}' is not supported for automated sequence generation (only EXE and MSI).",
@@ -1796,7 +1816,9 @@ fn graphics_info(cc: &eframe::CreationContext<'_>) -> String {
     }
     if let Some(gl) = &cc.gl {
         use eframe::glow::HasContext;
-        let (version, renderer) = unsafe { (gl.get_parameter_string(eframe::glow::VERSION), gl.get_parameter_string(eframe::glow::RENDERER)) };
+        let (version, renderer) = unsafe {
+            (gl.get_parameter_string(eframe::glow::VERSION), gl.get_parameter_string(eframe::glow::RENDERER))
+        };
         return format!("OpenGL {version} · {renderer}");
     }
     "unknown".into()

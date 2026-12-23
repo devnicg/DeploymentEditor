@@ -24,8 +24,13 @@ pub struct MsiProperties {
 pub enum Source<'a> {
     Blank,
     /// The installer is already stored in `Files\<file>`.
-    Exe { file: &'a str },
-    Msi { file: &'a str, info: &'a MsiProperties },
+    Exe {
+        file: &'a str,
+    },
+    Msi {
+        file: &'a str,
+        info: &'a MsiProperties,
+    },
 }
 
 /// "Set-ADTRegistryKey" -> "Set Registry Key"
@@ -122,7 +127,12 @@ pub fn winget_file_name(manifest: &Manifest, installer: usize) -> Result<String>
 }
 
 /// Create a project for a WinGet package (the caller downloads the installer).
-pub fn create_winget_project(paths: &AppPaths, folder: &Path, manifest: &Manifest, installer: usize) -> Result<Project> {
+pub fn create_winget_project(
+    paths: &AppPaths,
+    folder: &Path,
+    manifest: &Manifest,
+    installer: usize,
+) -> Result<Project> {
     let file = winget_file_name(manifest, installer)?;
     let Some(ins) = manifest.installers.get(installer) else { bail!("No installer selected.") };
     let mut project = Project::create(paths, folder)?;

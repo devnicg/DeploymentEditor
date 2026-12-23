@@ -52,12 +52,7 @@ impl Catalog {
                 "SELECT Name, Command, IFNULL(Category,''), IFNULL(Description,'') FROM Commands ORDER BY Name ASC",
             )?;
             let rows = stmt.query_map([], |r| {
-                Ok(CommandInfo {
-                    name: r.get(0)?,
-                    command: r.get(1)?,
-                    category: r.get(2)?,
-                    description: r.get(3)?,
-                })
+                Ok(CommandInfo { name: r.get(0)?, command: r.get(1)?, category: r.get(2)?, description: r.get(3)? })
             })?;
             for r in rows {
                 commands.push(r?);
@@ -104,10 +99,7 @@ impl Catalog {
     }
 
     pub fn parameters(&self, command: &str) -> &[ParameterInfo] {
-        self.params
-            .get(&command.to_ascii_lowercase())
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+        self.params.get(&command.to_ascii_lowercase()).map(|v| v.as_slice()).unwrap_or(&[])
     }
 
     pub fn parameter(&self, command: &str, parameter: &str) -> Option<&ParameterInfo> {
@@ -126,9 +118,6 @@ impl Catalog {
 
     /// Online help URL for a PSADT command.
     pub fn help_url(command: &str) -> String {
-        format!(
-            "https://psappdeploytoolkit.com/docs/reference/functions/{}",
-            command
-        )
+        format!("https://psappdeploytoolkit.com/docs/reference/functions/{}", command)
     }
 }

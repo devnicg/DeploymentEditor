@@ -93,11 +93,8 @@ pub fn parse_log(text: &str, file: usize) -> Vec<LogEntry> {
                 Some((m, msg)) => (m, msg.to_string()),
                 None => ("", line.to_string()),
             };
-            let parts: Vec<&str> = meta
-                .split(']')
-                .map(|s| s.trim().trim_start_matches('['))
-                .filter(|s| !s.is_empty())
-                .collect();
+            let parts: Vec<&str> =
+                meta.split(']').map(|s| s.trim().trim_start_matches('[')).filter(|s| !s.is_empty()).collect();
             let severity = parts
                 .iter()
                 .find_map(|p| match p.to_ascii_lowercase().as_str() {

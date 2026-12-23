@@ -11,7 +11,6 @@ use std::fs::File;
 use std::io::{BufReader, Read};
 use std::path::Path;
 
-
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 pub struct Hit {
@@ -278,11 +277,9 @@ pub fn verify_installer_sha256(path: &Path, expected: &str) -> Result<()> {
 /// Parse the table printed by `winget search`.
 pub fn parse_search_output(out: &str) -> Vec<Hit> {
     // Progress spinners are written with \r; keep only what follows the last \r.
-    let lines: Vec<String> = out
-        .lines()
-        .map(|l| l.rsplit('\r').next().unwrap_or(l).to_string())
-        .collect();
-    let Some(sep) = lines.iter().position(|l| l.trim_start().starts_with("---") && l.trim().chars().all(|c| c == '-')) else {
+    let lines: Vec<String> = out.lines().map(|l| l.rsplit('\r').next().unwrap_or(l).to_string()).collect();
+    let Some(sep) = lines.iter().position(|l| l.trim_start().starts_with("---") && l.trim().chars().all(|c| c == '-'))
+    else {
         return Vec::new();
     };
     if sep == 0 {
@@ -292,7 +289,9 @@ pub fn parse_search_output(out: &str) -> Vec<Hit> {
     // Column starts = positions where a word begins after 2+ spaces (or position 0).
     let mut starts = Vec::new();
     for i in 0..header.len() {
-        if header[i] != ' ' && (i == 0 || (header[i - 1] == ' ' && (i < 2 || header[i - 2] == ' ' || starts.is_empty()))) {
+        if header[i] != ' '
+            && (i == 0 || (header[i - 1] == ' ' && (i < 2 || header[i - 2] == ' ' || starts.is_empty())))
+        {
             starts.push(i);
         }
     }
@@ -367,7 +366,8 @@ mod tests {
         assert_eq!(got.len(), 64);
         verify_installer_sha256(&path, &got).unwrap();
         assert!(path.is_file());
-        let err = verify_installer_sha256(&path, "0000000000000000000000000000000000000000000000000000000000000000").unwrap_err();
+        let err = verify_installer_sha256(&path, "0000000000000000000000000000000000000000000000000000000000000000")
+            .unwrap_err();
         assert!(err.to_string().contains("SHA-256 mismatch"));
         assert!(!path.is_file(), "mismatched download must be discarded");
         assert!(verify_installer_sha256(Path::new("missing"), "not-a-hash").is_err());

@@ -7,7 +7,7 @@ use super::{DragAction, DragCommand};
 use crate::app::{Cmd, DeploymentEditorApp};
 use crate::project::{Action, DeploymentType};
 use crate::theme::semibold;
-use crate::widgets::{it, chip, code_chip, icon_button, segmented};
+use crate::widgets::{chip, code_chip, icon_button, it, segmented};
 
 impl DeploymentEditorApp {
     pub(super) fn sequence(&mut self, ui: &mut egui::Ui) {
@@ -110,10 +110,17 @@ impl DeploymentEditorApp {
                 egui::DragAndDrop::payload::<DragCommand>(ui.ctx()).map(|c| format!("{}  {}", icon::PLUS_CIRCLE, c.0))
             };
             if let (Some(label), Some(pos)) = (label, ui.ctx().pointer_latest_pos()) {
-                let painter = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("drag-ghost")));
+                let painter =
+                    ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Tooltip, egui::Id::new("drag-ghost")));
                 let galley = painter.layout_job(crate::widgets::icon_job(&label, crate::theme::semibold(13.0), p.text));
                 let rect = egui::Rect::from_min_size(pos + Vec2::new(14.0, 6.0), galley.size() + Vec2::new(24.0, 14.0));
-                painter.rect(rect, CornerRadius::same(8), p.panel_bg, Stroke::new(1.5, p.accent), egui::StrokeKind::Inside);
+                painter.rect(
+                    rect,
+                    CornerRadius::same(8),
+                    p.panel_bg,
+                    Stroke::new(1.5, p.accent),
+                    egui::StrokeKind::Inside,
+                );
                 painter.galley(rect.min + Vec2::new(12.0, 7.0), galley, p.text);
                 ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
             }
@@ -126,7 +133,8 @@ impl DeploymentEditorApp {
             // so check the type first.
             let is_action = egui::DragAndDrop::payload::<DragAction>(ui.ctx()).is_some();
             let is_command = egui::DragAndDrop::payload::<DragCommand>(ui.ctx()).is_some();
-            if let Some(payload) = is_action.then(|| egui::DragAndDrop::take_payload::<DragAction>(ui.ctx())).flatten() {
+            if let Some(payload) = is_action.then(|| egui::DragAndDrop::take_payload::<DragAction>(ui.ctx())).flatten()
+            {
                 if let Some((idx, above)) = drop_target {
                     let from = actions.iter().position(|a| a.id == payload.0).unwrap_or(idx);
                     let mut target = if above { idx } else { idx + 1 };
@@ -135,7 +143,9 @@ impl DeploymentEditorApp {
                     }
                     self.cmds.push(Cmd::MoveTo(payload.0, target.min(n.saturating_sub(1))));
                 }
-            } else if let Some(payload) = is_command.then(|| egui::DragAndDrop::take_payload::<DragCommand>(ui.ctx())).flatten() {
+            } else if let Some(payload) =
+                is_command.then(|| egui::DragAndDrop::take_payload::<DragCommand>(ui.ctx())).flatten()
+            {
                 self.cmds.push(Cmd::AddCommand(payload.0.clone()));
                 if let Some((idx, above)) = drop_target {
                     let target = if above { idx } else { idx + 1 };
@@ -191,7 +201,11 @@ impl DeploymentEditorApp {
         let scope = ui.scope_builder(egui::UiBuilder::new().sense(Sense::click()).id_salt(("card", a.id)), |ui| {
             let hovered = ui.response().hovered();
             let fill = if selected {
-                if p.dark { p.accent_soft } else { p.card_bg }
+                if p.dark {
+                    p.accent_soft
+                } else {
+                    p.card_bg
+                }
             } else if hovered {
                 p.card_hover
             } else {
@@ -215,7 +229,13 @@ impl DeploymentEditorApp {
                     ui.dnd_drag_source(handle_id, DragAction(a.id), |ui| {
                         let (r, resp) = ui.allocate_exact_size(Vec2::new(16.0, 36.0), Sense::hover());
                         let col = if resp.hovered() { p.text_muted } else { p.text_faint };
-                        ui.painter().text(r.center(), Align2::CENTER_CENTER, icon::DOTS_SIX_VERTICAL, crate::theme::icon_font(16.0), col);
+                        ui.painter().text(
+                            r.center(),
+                            Align2::CENTER_CENTER,
+                            icon::DOTS_SIX_VERTICAL,
+                            crate::theme::icon_font(16.0),
+                            col,
+                        );
                     })
                     .response
                     .on_hover_cursor(egui::CursorIcon::Grab)
@@ -244,12 +264,29 @@ impl DeploymentEditorApp {
                             ui.label(egui::RichText::new(name).font(semibold(14.5)).color(p.text));
                             if !a.disabled {
                                 let problems = self.issues_for(a.id);
-                                let errors = problems.iter().filter(|i| i.severity == crate::validate::Severity::Error).count();
+                                let errors =
+                                    problems.iter().filter(|i| i.severity == crate::validate::Severity::Error).count();
                                 if !problems.is_empty() {
                                     let (fg, label) = if errors > 0 {
-                                        (p.danger, format!("{}  {} error{}", icon::WARNING_CIRCLE, errors, if errors == 1 { "" } else { "s" }))
+                                        (
+                                            p.danger,
+                                            format!(
+                                                "{}  {} error{}",
+                                                icon::WARNING_CIRCLE,
+                                                errors,
+                                                if errors == 1 { "" } else { "s" }
+                                            ),
+                                        )
                                     } else {
-                                        (p.warning, format!("{}  {} warning{}", icon::WARNING, problems.len(), if problems.len() == 1 { "" } else { "s" }))
+                                        (
+                                            p.warning,
+                                            format!(
+                                                "{}  {} warning{}",
+                                                icon::WARNING,
+                                                problems.len(),
+                                                if problems.len() == 1 { "" } else { "s" }
+                                            ),
+                                        )
                                     };
                                     chip(ui, &label, fg, fg.gamma_multiply(0.13)).on_hover_ui(|ui| {
                                         ui.set_max_width(360.0);
@@ -266,11 +303,25 @@ impl DeploymentEditorApp {
                                 chip(ui, "Continue on error", p.warning, p.warning.gamma_multiply(0.14));
                             }
                             if !a.variable_name.trim().is_empty() {
-                                chip(ui, &format!("{} {}", icon::ARROW_RIGHT, a.variable_name), p.info, p.info.gamma_multiply(0.12));
+                                chip(
+                                    ui,
+                                    &format!("{} {}", icon::ARROW_RIGHT, a.variable_name),
+                                    p.info,
+                                    p.info.gamma_multiply(0.12),
+                                );
                             }
                             if !a.conditions.trim().is_empty() {
-                                chip(ui, &format!("if ({})", truncate(&a.conditions, 40)), p.info, p.info.gamma_multiply(0.12))
-                                    .on_hover_text(format!("Runs only if: {}\n\n{}", crate::condition::describe(&a.conditions), a.conditions));
+                                chip(
+                                    ui,
+                                    &format!("if ({})", truncate(&a.conditions, 40)),
+                                    p.info,
+                                    p.info.gamma_multiply(0.12),
+                                )
+                                .on_hover_text(format!(
+                                    "Runs only if: {}\n\n{}",
+                                    crate::condition::describe(&a.conditions),
+                                    a.conditions
+                                ));
                             }
                         });
                         ui.horizontal(|ui| {
@@ -279,7 +330,9 @@ impl DeploymentEditorApp {
                             if !a.description.trim().is_empty() {
                                 ui.add(
                                     egui::Label::new(
-                                        egui::RichText::new(a.description.lines().next().unwrap_or("")).size(12.5).color(p.text_muted),
+                                        egui::RichText::new(a.description.lines().next().unwrap_or(""))
+                                            .size(12.5)
+                                            .color(p.text_muted),
                                     )
                                     .truncate(),
                                 );
@@ -289,7 +342,9 @@ impl DeploymentEditorApp {
 
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::TOP), |ui| {
                         let chevron = if expanded { icon::CARET_UP } else { icon::CARET_DOWN };
-                        if icon_button(ui, chevron, if expanded { "Hide parameters" } else { "Show parameters" }).clicked() {
+                        if icon_button(ui, chevron, if expanded { "Hide parameters" } else { "Show parameters" })
+                            .clicked()
+                        {
                             if expanded {
                                 self.expanded.remove(&a.id);
                             } else {
@@ -344,7 +399,8 @@ impl DeploymentEditorApp {
                 self.cmds.push(Cmd::Duplicate);
                 ui.close();
             }
-            let label = if disabled { format!("{}  Enable", icon::EYE) } else { format!("{}  Disable", icon::EYE_SLASH) };
+            let label =
+                if disabled { format!("{}  Enable", icon::EYE) } else { format!("{}  Disable", icon::EYE_SLASH) };
             if ui.button(it(label)).clicked() {
                 self.cmds.push(Cmd::ToggleDisable(Some(id)));
                 ui.close();
@@ -375,7 +431,11 @@ impl DeploymentEditorApp {
                 .show(ui, |ui| {
                     ui.set_width(ui.available_width());
                     if preview.trim().is_empty() {
-                        ui.label(egui::RichText::new("# empty script — select the action to edit it").monospace().color(p.text_faint));
+                        ui.label(
+                            egui::RichText::new("# empty script — select the action to edit it")
+                                .monospace()
+                                .color(p.text_faint),
+                        );
                     } else {
                         let job = crate::highlight::highlight_powershell(&preview, FontId::monospace(12.5), p.dark);
                         ui.label(job);
@@ -401,7 +461,11 @@ impl DeploymentEditorApp {
             })
             .collect();
         if set.is_empty() {
-            ui.label(egui::RichText::new("No parameters set — select the action and open Parameters.").size(12.5).color(p.text_faint));
+            ui.label(
+                egui::RichText::new("No parameters set — select the action and open Parameters.")
+                    .size(12.5)
+                    .color(p.text_faint),
+            );
             return;
         }
         egui::Grid::new(("grid", a.id)).num_columns(2).spacing(Vec2::new(16.0, 4.0)).show(ui, |ui| {
@@ -438,7 +502,8 @@ fn param_summary(a: &Action, catalog: &crate::catalog::Catalog) -> String {
         .iter()
         .filter(|(k, v)| {
             !v.trim().is_empty()
-                && !(catalog.parameter(&a.command, k).map(|i| i.ptype == "SwitchParameter").unwrap_or(false) && v != "1")
+                && !(catalog.parameter(&a.command, k).map(|i| i.ptype == "SwitchParameter").unwrap_or(false)
+                    && v != "1")
         })
         .count();
     match n {

@@ -24,6 +24,7 @@ const LOGIN_COOKIE: &str = "__Host-de_login";
 
 /// The signed-in user of a request. Extracting it also enforces CSRF
 /// protection on every state-changing method.
+#[derive(Clone)]
 pub struct Session {
     pub user_id: Uuid,
     pub name: String,
@@ -143,9 +144,7 @@ pub async fn login(State(app): State<App>) -> Result<Response> {
         .add_scope(Scope::new("profile".into()))
         .set_pkce_challenge(challenge)
         .url();
-    sqlx::query("DELETE FROM login_states WHERE created_at < now() - interval '10 minutes'")
-        .execute(&app.db)
-        .await?;
+    sqlx::query("DELETE FROM login_states WHERE created_at < now() - interval '10 minutes'").execute(&app.db).await?;
     sqlx::query("INSERT INTO login_states (state, nonce, verifier) VALUES ($1, $2, $3)")
         .bind(state.secret())
         .bind(nonce.secret())
@@ -282,9 +281,7 @@ mod tests {
 
     #[test]
     fn role_is_required() {
-        let jwt = |claims: &str| {
-            format!("x.{}.y", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims))
-        };
+        let jwt = |claims: &str| format!("x.{}.y", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(claims));
         let ok = jwt(r#"{"resource_access":{"app":{"roles":["deployment-editor"]}}}"#);
         assert!(has_role(&ok, "app", "deployment-editor"));
         assert!(!has_role(&ok, "other", "deployment-editor"));

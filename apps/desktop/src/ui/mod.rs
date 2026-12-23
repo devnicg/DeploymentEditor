@@ -3,9 +3,9 @@
 mod backstage;
 pub mod condition_builder;
 mod detection_dialog;
-pub mod intune_upload;
 mod dialogs;
 mod inspector;
+pub mod intune_upload;
 mod library;
 mod ribbon;
 mod sequence;
@@ -49,9 +49,7 @@ impl eframe::App for DeploymentEditorApp {
         self.status_bar(ui);
 
         if !show_workspace {
-            egui::CentralPanel::default()
-                .frame(egui::Frame::new().fill(p.window_bg))
-                .show(ui, |ui| self.backstage(ui));
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(p.window_bg)).show(ui, |ui| self.backstage(ui));
         } else {
             if self.prefs.show_library {
                 egui::Panel::left("library")
@@ -112,8 +110,9 @@ impl eframe::App for DeploymentEditorApp {
 
 impl DeploymentEditorApp {
     fn handle_input(&mut self, ctx: &egui::Context) {
-        let dropped: Vec<std::path::PathBuf> =
-            ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
+        let dropped: Vec<std::path::PathBuf> = ctx.input(|i| {
+            i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect()
+        });
         if !dropped.is_empty() {
             self.cmds.push(Cmd::DropFiles(dropped));
         }
@@ -165,7 +164,9 @@ impl DeploymentEditorApp {
             }
             // Text fields keep their own undo; the project history applies elsewhere.
             if !typing {
-                if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) || i.consume_key(Modifiers::COMMAND, Key::Y) {
+                if i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z)
+                    || i.consume_key(Modifiers::COMMAND, Key::Y)
+                {
                     push(Cmd::Redo);
                 } else if i.consume_key(Modifiers::COMMAND, Key::Z) {
                     push(Cmd::Undo);
@@ -203,7 +204,12 @@ impl DeploymentEditorApp {
         egui::Panel::top("tabs")
             .exact_size(40.0)
             .show_separator_line(false)
-            .frame(egui::Frame::new().fill(p.ribbon_bg).inner_margin(egui::Margin { left: 8, right: 10, top: 6, bottom: 0 }))
+            .frame(egui::Frame::new().fill(p.ribbon_bg).inner_margin(egui::Margin {
+                left: 8,
+                right: 10,
+                top: 6,
+                bottom: 0,
+            }))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
@@ -227,10 +233,22 @@ impl DeploymentEditorApp {
                     };
                     let can_undo = !self.undo_stack.is_empty() || self.dirty;
                     let can_redo = !self.redo_stack.is_empty();
-                    if ui.add_enabled_ui(can_undo, |ui| crate::widgets::icon_button(ui, icon::ARROW_U_UP_LEFT, &undo_tip)).inner.clicked() {
+                    if ui
+                        .add_enabled_ui(can_undo, |ui| {
+                            crate::widgets::icon_button(ui, icon::ARROW_U_UP_LEFT, &undo_tip)
+                        })
+                        .inner
+                        .clicked()
+                    {
                         self.cmds.push(Cmd::Undo);
                     }
-                    if ui.add_enabled_ui(can_redo, |ui| crate::widgets::icon_button(ui, icon::ARROW_U_UP_RIGHT, &redo_tip)).inner.clicked() {
+                    if ui
+                        .add_enabled_ui(can_redo, |ui| {
+                            crate::widgets::icon_button(ui, icon::ARROW_U_UP_RIGHT, &redo_tip)
+                        })
+                        .inner
+                        .clicked()
+                    {
                         self.cmds.push(Cmd::Redo);
                     }
                     ui.add_space(8.0);
@@ -245,7 +263,13 @@ impl DeploymentEditorApp {
                             ui.painter().rect_filled(rect.shrink2(Vec2::new(0.0, 3.0)), CornerRadius::same(6), p.hover);
                         }
                         let color = if selected { p.accent_text } else { p.text };
-                        ui.painter().text(rect.center() - Vec2::new(0.0, 2.0), Align2::CENTER_CENTER, tab.label(), font, color);
+                        ui.painter().text(
+                            rect.center() - Vec2::new(0.0, 2.0),
+                            Align2::CENTER_CENTER,
+                            tab.label(),
+                            font,
+                            color,
+                        );
                         if selected {
                             let bar = egui::Rect::from_center_size(
                                 egui::pos2(rect.center().x, rect.bottom() - 3.0),
@@ -279,10 +303,7 @@ impl DeploymentEditorApp {
                         ui.add_space(10.0);
                         // project chip
                         let text = format!("{}  {}", icon::PACKAGE, self.project_name);
-                        let r = ui.add(
-                            egui::Button::new(it(text).font(semibold(13.0)).color(p.text))
-                                .frame(false),
-                        );
+                        let r = ui.add(egui::Button::new(it(text).font(semibold(13.0)).color(p.text)).frame(false));
                         if r.on_hover_text("Project settings").clicked() {
                             self.cmds.push(Cmd::ProjectSettings);
                         }
@@ -334,10 +355,8 @@ impl DeploymentEditorApp {
             return;
         }
         let pos = resp.rect.right_bottom() + Vec2::new(-436.0, 4.0);
-        let area = egui::Area::new(id.with("popup"))
-            .order(egui::Order::Foreground)
-            .fixed_pos(pos)
-            .show(ui.ctx(), |ui| {
+        let area =
+            egui::Area::new(id.with("popup")).order(egui::Order::Foreground).fixed_pos(pos).show(ui.ctx(), |ui| {
                 egui::Frame::popup(ui.style()).fill(p.panel_bg).show(ui, |ui| {
                     ui.set_width(420.0);
                     if matches.is_empty() {
@@ -349,12 +368,14 @@ impl DeploymentEditorApp {
                             short.push('…');
                         }
                         let r = ui.add(
-                            egui::Button::new(
-                                it(format!("{}  {c}", icon::PLUS_CIRCLE)).font(semibold(13.0)),
-                            )
-                            .right_text(egui::RichText::new(if i == 0 { "Enter" } else { "" }).size(11.0).color(p.text_faint))
-                            .frame(false)
-                            .min_size(Vec2::new(410.0, 24.0)),
+                            egui::Button::new(it(format!("{}  {c}", icon::PLUS_CIRCLE)).font(semibold(13.0)))
+                                .right_text(
+                                    egui::RichText::new(if i == 0 { "Enter" } else { "" })
+                                        .size(11.0)
+                                        .color(p.text_faint),
+                                )
+                                .frame(false)
+                                .min_size(Vec2::new(410.0, 24.0)),
                         );
                         ui.label(egui::RichText::new(short).size(11.5).color(p.text_muted));
                         if r.clicked() {
@@ -385,9 +406,7 @@ impl DeploymentEditorApp {
                         ui.add(egui::Spinner::new().size(13.0));
                         ui.label(egui::RichText::new(b).size(12.0).color(p.text_muted));
                     } else {
-                        ui.label(
-                            it(format!("{}  {}", icon::INFO, self.status)).size(12.0).color(p.text_muted),
-                        );
+                        ui.label(it(format!("{}  {}", icon::INFO, self.status)).size(12.0).color(p.text_muted));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(egui::RichText::new("TUGI.CH").size(11.5).color(p.text_faint));
@@ -395,9 +414,23 @@ impl DeploymentEditorApp {
                             let errors = self.error_count();
                             let warnings = crate::validate::count(&self.issues, crate::validate::Severity::Warning);
                             let (text, color) = if errors > 0 {
-                                (format!("{}  {errors} error{}", icon::WARNING_CIRCLE, if errors == 1 { "" } else { "s" }), p.danger)
+                                (
+                                    format!(
+                                        "{}  {errors} error{}",
+                                        icon::WARNING_CIRCLE,
+                                        if errors == 1 { "" } else { "s" }
+                                    ),
+                                    p.danger,
+                                )
                             } else if warnings > 0 {
-                                (format!("{}  {warnings} warning{}", icon::WARNING, if warnings == 1 { "" } else { "s" }), p.warning)
+                                (
+                                    format!(
+                                        "{}  {warnings} warning{}",
+                                        icon::WARNING,
+                                        if warnings == 1 { "" } else { "s" }
+                                    ),
+                                    p.warning,
+                                )
                             } else {
                                 (format!("{}  No problems", icon::CHECK_CIRCLE), p.success)
                             };
@@ -425,9 +458,7 @@ impl DeploymentEditorApp {
                             }
                             if let Some(t) = &self.last_generated {
                                 ui.label(
-                                    it(format!("{}  Generated {t}", icon::CHECK_CIRCLE))
-                                        .size(12.0)
-                                        .color(p.success),
+                                    it(format!("{}  Generated {t}", icon::CHECK_CIRCLE)).size(12.0).color(p.success),
                                 );
                             }
                             if self.prefs.silent_mode {
@@ -463,8 +494,20 @@ impl DeploymentEditorApp {
         } else {
             "Drop a project database (.db) to open it"
         };
-        painter.text(card.center() - Vec2::new(0.0, 26.0), Align2::CENTER_CENTER, icon::DOWNLOAD_SIMPLE, crate::theme::icon_font(30.0), p.accent);
-        painter.text(card.center() + Vec2::new(0.0, 22.0), Align2::CENTER_CENTER, msg, FontId::proportional(14.0), p.text);
+        painter.text(
+            card.center() - Vec2::new(0.0, 26.0),
+            Align2::CENTER_CENTER,
+            icon::DOWNLOAD_SIMPLE,
+            crate::theme::icon_font(30.0),
+            p.accent,
+        );
+        painter.text(
+            card.center() + Vec2::new(0.0, 22.0),
+            Align2::CENTER_CENTER,
+            msg,
+            FontId::proportional(14.0),
+            p.text,
+        );
     }
 
     fn toasts_overlay(&mut self, ctx: &egui::Context) {
@@ -495,7 +538,12 @@ impl DeploymentEditorApp {
                             .fill(p.panel_bg)
                             .stroke(Stroke::new(1.0, p.border))
                             .corner_radius(CornerRadius::same(10))
-                            .shadow(egui::epaint::Shadow { offset: [0, 4], blur: 18, spread: 0, color: Color32::from_black_alpha(40) })
+                            .shadow(egui::epaint::Shadow {
+                                offset: [0, 4],
+                                blur: 18,
+                                spread: 0,
+                                color: Color32::from_black_alpha(40),
+                            })
                             .inner_margin(egui::Margin::symmetric(14, 10))
                             .show(ui, |ui| {
                                 ui.horizontal(|ui| {

@@ -75,7 +75,7 @@ pub fn load_plugins(dir: &Path) -> Vec<Plugin> {
         }
         plugins.push(p);
     }
-    plugins.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    plugins.sort_by_key(|a| a.name.to_lowercase());
     plugins
 }
 
@@ -90,13 +90,10 @@ pub fn load_snippets(dir: &Path) -> Vec<Snippet> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| {
-            e.path().is_file()
-                && e.path().extension().map(|x| x.eq_ignore_ascii_case("ps1")).unwrap_or(false)
-        })
+        .filter(|e| e.path().is_file() && e.path().extension().map(|x| x.eq_ignore_ascii_case("ps1")).unwrap_or(false))
         .map(|e| Snippet { file_name: e.file_name().to_string_lossy().to_string(), path: e.path() })
         .collect();
-    list.sort_by(|a, b| a.file_name.to_lowercase().cmp(&b.file_name.to_lowercase()));
+    list.sort_by_key(|a| a.file_name.to_lowercase());
     list
 }
 

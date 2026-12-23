@@ -6,9 +6,9 @@ use anyhow::Result;
 use crate::catalog::Catalog;
 use crate::detection::DetectionRule;
 use crate::generator;
+use crate::intune::IntuneAppSettings;
 use crate::pdf::{self, Font, Pdf, Rgb, CONTENT_W, MARGIN_L, PAGE_W};
 use crate::project::{keys, Action, DeploymentType, Project};
-use crate::intune::IntuneAppSettings;
 use crate::validate::{Issue, Severity};
 
 const BRAND: Rgb = Rgb::hex(0x157EFB);
@@ -118,7 +118,9 @@ fn step(pdf: &mut Pdf, n: usize, a: &Action, catalog: &Catalog, issues: &[Issue]
         let rows = param_rows(a, catalog);
         if !rows.is_empty() {
             pdf.space(3.0);
-            let key_w = rows.iter().map(|(k, _)| pdf::text_width(k, Font::Mono, 8.5)).fold(0.0, f32::max).clamp(60.0, 150.0) + 20.0;
+            let key_w =
+                rows.iter().map(|(k, _)| pdf::text_width(k, Font::Mono, 8.5)).fold(0.0, f32::max).clamp(60.0, 150.0)
+                    + 20.0;
             for (k, v) in rows {
                 let lines = pdf::wrap(&v, Font::Mono, 8.5, width - key_w - 8.0);
                 pdf.ensure(13.0);
@@ -168,7 +170,14 @@ pub fn build(project: &Project, catalog: &Catalog, issues: &[Issue], opts: Repor
         .collect::<Vec<_>>()
         .join("  ·  ");
     pdf.text_at(MARGIN_L, 82.0, Font::Regular, 11.0, WHITE, &sub);
-    pdf.text_at(MARGIN_L, 102.0, Font::Regular, 8.5, Rgb::hex(0xD6E6FF), &format!("PSAppDeployToolkit package  ·  documented {now}"));
+    pdf.text_at(
+        MARGIN_L,
+        102.0,
+        Font::Regular,
+        8.5,
+        Rgb::hex(0xD6E6FF),
+        &format!("PSAppDeployToolkit package  ·  documented {now}"),
+    );
     let icon = project.folder.join("Assets").join("AppIcon.png");
     if let Some(img) = std::fs::read(&icon).ok().and_then(|b| pdf::Image::from_png(&b)) {
         let idx = pdf.add_image(img);
@@ -203,7 +212,11 @@ pub fn build(project: &Project, catalog: &Catalog, issues: &[Issue], opts: Repor
 
     // ---------------------------------------------------------------- Intune
     let intune = IntuneAppSettings::for_project(project);
-    section_title(&mut pdf, "Deployment with Microsoft Intune", Some("Win32 app settings used when the package is uploaded to Intune."));
+    section_title(
+        &mut pdf,
+        "Deployment with Microsoft Intune",
+        Some("Win32 app settings used when the package is uploaded to Intune."),
+    );
     let restart = match intune.restart_behavior.as_str() {
         "basedOnReturnCode" => "Determine behavior based on return codes",
         "allow" => "App install may force a device restart",
@@ -216,8 +229,16 @@ pub fn build(project: &Project, catalog: &Catalog, issues: &[Issue], opts: Repor
         ("Uninstall command".into(), intune.uninstall_cmd.clone(), Font::Mono),
         ("Install behavior".into(), if intune.run_as_system { "System".into() } else { "User".into() }, Font::Regular),
         ("Device restart".into(), restart.into(), Font::Regular),
-        ("Requirements".into(), format!("{}  ·  minimum {min_os}", intune.architectures.replace(',', " + ")), Font::Regular),
-        ("Return codes".into(), "0, 1707 success  ·  3010 soft reboot  ·  1641 hard reboot  ·  1618 retry".into(), Font::Regular),
+        (
+            "Requirements".into(),
+            format!("{}  ·  minimum {min_os}", intune.architectures.replace(',', " + ")),
+            Font::Regular,
+        ),
+        (
+            "Return codes".into(),
+            "0, 1707 success  ·  3010 soft reboot  ·  1641 hard reboot  ·  1618 retry".into(),
+            Font::Regular,
+        ),
         ("Intune app ID".into(), project.setting("Intune_AppId").to_string(), Font::Mono),
     ];
     pdf.key_values(&rows, 120.0, 9.5, TEXT);
@@ -242,7 +263,9 @@ pub fn build(project: &Project, catalog: &Catalog, issues: &[Issue], opts: Repor
                 pdf.paragraph(&format!("Warning: {p}"), Font::Italic, 8.5, AMBER, MARGIN_L, CONTENT_W);
             }
         }
-        None => pdf.paragraph("No detection rule has been configured yet.", Font::Italic, 9.5, AMBER, MARGIN_L, CONTENT_W),
+        None => {
+            pdf.paragraph("No detection rule has been configured yet.", Font::Italic, 9.5, AMBER, MARGIN_L, CONTENT_W)
+        }
     }
     pdf.space(10.0);
 
@@ -253,9 +276,17 @@ pub fn build(project: &Project, catalog: &Catalog, issues: &[Issue], opts: Repor
         section_title(&mut pdf, "Quality check", None);
         pdf.ensure(30.0);
         let (bg, fg, text) = if errors > 0 {
-            (Rgb::hex(0xFBE9E7), RED, format!("{errors} error(s) and {warnings} warning(s) found when this document was created."))
+            (
+                Rgb::hex(0xFBE9E7),
+                RED,
+                format!("{errors} error(s) and {warnings} warning(s) found when this document was created."),
+            )
         } else if warnings > 0 {
-            (Rgb::hex(0xFFF4E0), AMBER, format!("No errors, {warnings} warning(s) found when this document was created."))
+            (
+                Rgb::hex(0xFFF4E0),
+                AMBER,
+                format!("No errors, {warnings} warning(s) found when this document was created."),
+            )
         } else {
             (Rgb::hex(0xE7F6EC), Rgb::hex(0x107C41), "No problems found when this document was created.".to_string())
         };
@@ -274,9 +305,15 @@ pub fn build(project: &Project, catalog: &Catalog, issues: &[Issue], opts: Repor
         let all = project.actions(dt)?;
         let list: Vec<&Action> = all.iter().filter(|a| opts.include_disabled || !a.disabled).collect();
         let (title, intro) = match dt {
-            DeploymentType::Installation => ("Installation procedure", "Steps executed by: Invoke-AppDeployToolkit.exe -DeploymentType Install"),
-            DeploymentType::Uninstall => ("Uninstall procedure", "Steps executed by: Invoke-AppDeployToolkit.exe -DeploymentType Uninstall"),
-            DeploymentType::Repair => ("Repair procedure", "Steps executed by: Invoke-AppDeployToolkit.exe -DeploymentType Repair"),
+            DeploymentType::Installation => {
+                ("Installation procedure", "Steps executed by: Invoke-AppDeployToolkit.exe -DeploymentType Install")
+            }
+            DeploymentType::Uninstall => {
+                ("Uninstall procedure", "Steps executed by: Invoke-AppDeployToolkit.exe -DeploymentType Uninstall")
+            }
+            DeploymentType::Repair => {
+                ("Repair procedure", "Steps executed by: Invoke-AppDeployToolkit.exe -DeploymentType Repair")
+            }
         };
         if list.is_empty() && dt == DeploymentType::Repair {
             continue;

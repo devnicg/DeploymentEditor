@@ -24,7 +24,8 @@ pub const ENCRYPTED_FILE_NAME: &str = "IntunePackage.intunewin";
 pub const TOOL_VERSION: &str = "1.8.6.0";
 
 /// Files of the editor itself that do not belong into the package.
-const EXCLUDED_FILES: &[&str] = &["invoke-appdeploytoolkit.db", "invoke-appdeploytoolkit.ps1.template", "windows sandbox.wsb"];
+const EXCLUDED_FILES: &[&str] =
+    &["invoke-appdeploytoolkit.db", "invoke-appdeploytoolkit.ps1.template", "windows sandbox.wsb"];
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EncryptionInfo {
@@ -75,7 +76,8 @@ fn random_bytes<const N: usize>() -> Result<[u8; N]> {
 }
 
 fn collect_files(root: &Path, dir: &Path, out: &mut Vec<PathBuf>, editor_files: bool) -> Result<()> {
-    let mut entries: Vec<_> = std::fs::read_dir(dir).with_context(|| format!("Reading {}", dir.display()))?.flatten().collect();
+    let mut entries: Vec<_> =
+        std::fs::read_dir(dir).with_context(|| format!("Reading {}", dir.display()))?.flatten().collect();
     entries.sort_by_key(|e| e.file_name());
     for e in entries {
         let p = e.path();
@@ -109,7 +111,12 @@ pub fn zip_project(folder: &Path, target: &Path) -> Result<usize> {
     zip_filtered(folder, target, true, &mut |_, _| {})
 }
 
-fn zip_filtered(folder: &Path, target: &Path, editor_files: bool, progress: &mut dyn FnMut(usize, usize)) -> Result<usize> {
+fn zip_filtered(
+    folder: &Path,
+    target: &Path,
+    editor_files: bool,
+    progress: &mut dyn FnMut(usize, usize),
+) -> Result<usize> {
     let mut files = Vec::new();
     collect_files(folder, folder, &mut files, editor_files)?;
     let out = File::create(target).with_context(|| format!("Creating {}", target.display()))?;
@@ -125,7 +132,9 @@ fn zip_filtered(folder: &Path, target: &Path, editor_files: bool, progress: &mut
         let size = f.metadata().map(|m| m.len()).unwrap_or(0);
         let opts = if size >= 0xFFFF_FFFF { options.large_file(true) } else { options };
         zip.start_file(name, opts)?;
-        let mut src = BufReader::new(File::open(f).with_context(|| format!("Reading {} (is it open in another program?)", f.display()))?);
+        let mut src = BufReader::new(
+            File::open(f).with_context(|| format!("Reading {} (is it open in another program?)", f.display()))?,
+        );
         std::io::copy(&mut src, &mut zip)?;
         progress(i + 1, total);
     }
@@ -141,7 +150,13 @@ pub fn encrypt_file(source: &Path, target: &Path) -> Result<EncryptionInfo> {
     encrypt_file_with(source, target, &key, &mac_key, &iv)
 }
 
-fn encrypt_file_with(source: &Path, target: &Path, key: &[u8; 32], mac_key: &[u8; 32], iv: &[u8; 16]) -> Result<EncryptionInfo> {
+fn encrypt_file_with(
+    source: &Path,
+    target: &Path,
+    key: &[u8; 32],
+    mac_key: &[u8; 32],
+    iv: &[u8; 16],
+) -> Result<EncryptionInfo> {
     const CHUNK: usize = 1 << 20; // multiple of the AES block size
 
     // Digest of the plain file
@@ -205,7 +220,12 @@ fn encrypt_file_with(source: &Path, target: &Path, key: &[u8; 32], mac_key: &[u8
 }
 
 /// Zip + encrypt a project folder into `work_dir`. `progress(fraction, text)`.
-pub fn build_encrypted(folder: &Path, setup_file: &str, work_dir: &Path, progress: &mut dyn FnMut(f32, String)) -> Result<EncryptedPackage> {
+pub fn build_encrypted(
+    folder: &Path,
+    setup_file: &str,
+    work_dir: &Path,
+    progress: &mut dyn FnMut(f32, String),
+) -> Result<EncryptedPackage> {
     if !folder.join(setup_file).is_file() {
         bail!("The setup file {setup_file} was not found in {}", folder.display());
     }
@@ -276,15 +296,24 @@ pub fn write_intunewin(pkg: &EncryptedPackage, target: &Path) -> Result<()> {
         .large_file(pkg.encrypted_size >= 0xFFFF_FFFF);
     zip.start_file(format!("IntuneWinPackage/Contents/{ENCRYPTED_FILE_NAME}"), stored)?;
     std::io::copy(&mut BufReader::new(File::open(&pkg.path)?), &mut zip)?;
-    zip.start_file("IntuneWinPackage/Metadata/Detection.xml", zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored))?;
+    zip.start_file(
+        "IntuneWinPackage/Metadata/Detection.xml",
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored),
+    )?;
     zip.write_all(detection_xml(pkg, &pkg.setup_file).as_bytes())?;
     zip.finish()?.flush()?;
     Ok(())
 }
 
 /// Create `<output>/Invoke-AppDeployToolkit.intunewin` from a project folder.
-pub fn create_package_file(folder: &Path, setup_file: &str, output_dir: &Path, progress: &mut dyn FnMut(f32, String)) -> Result<PathBuf> {
-    let stem = Path::new(setup_file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Package".into());
+pub fn create_package_file(
+    folder: &Path,
+    setup_file: &str,
+    output_dir: &Path,
+    progress: &mut dyn FnMut(f32, String),
+) -> Result<PathBuf> {
+    let stem =
+        Path::new(setup_file).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| "Package".into());
     let target = output_dir.join(format!("{stem}.intunewin"));
     if target.exists() {
         bail!("Please delete the existing package first: {}", target.display());
@@ -358,10 +387,15 @@ mod tests {
 
         let mut outer = zip::ZipArchive::new(File::open(&path).unwrap()).unwrap();
         let names: Vec<String> = (0..outer.len()).map(|i| outer.by_index(i).unwrap().name().to_string()).collect();
-        assert_eq!(names, ["IntuneWinPackage/Contents/IntunePackage.intunewin", "IntuneWinPackage/Metadata/Detection.xml"]);
+        assert_eq!(
+            names,
+            ["IntuneWinPackage/Contents/IntunePackage.intunewin", "IntuneWinPackage/Metadata/Detection.xml"]
+        );
         let mut xml = String::new();
         outer.by_name("IntuneWinPackage/Metadata/Detection.xml").unwrap().read_to_string(&mut xml).unwrap();
-        let tag = |t: &str| xml.split(&format!("<{t}>")).nth(1).unwrap().split(&format!("</{t}>")).next().unwrap().to_string();
+        let tag = |t: &str| {
+            xml.split(&format!("<{t}>")).nth(1).unwrap().split(&format!("</{t}>")).next().unwrap().to_string()
+        };
         assert_eq!(tag("SetupFile"), "Invoke-AppDeployToolkit.exe");
         assert_eq!(tag("FileName"), "IntunePackage.intunewin");
         let info = EncryptionInfo {
@@ -378,7 +412,8 @@ mod tests {
         let plain = decrypt(&enc, &info);
         assert_eq!(plain.len() as u64, tag("UnencryptedContentSize").parse::<u64>().unwrap());
         let mut inner = zip::ZipArchive::new(std::io::Cursor::new(plain)).unwrap();
-        let mut inner_names: Vec<String> = (0..inner.len()).map(|i| inner.by_index(i).unwrap().name().to_string()).collect();
+        let mut inner_names: Vec<String> =
+            (0..inner.len()).map(|i| inner.by_index(i).unwrap().name().to_string()).collect();
         inner_names.sort();
         assert_eq!(inner_names, ["Files/setup.exe", "Invoke-AppDeployToolkit.exe"], "editor files excluded");
         let mut setup = Vec::new();

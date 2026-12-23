@@ -264,7 +264,15 @@ impl Pdf {
 
     pub fn text_at(&mut self, x: f32, y_top: f32, font: Font, size: f32, color: Rgb, text: &str) {
         let baseline = PAGE_H - y_top - size * 0.8;
-        let op = format!("BT {} {} {:.2} Tf {:.2} {:.2} Td {} Tj ET\n", color.fill(), font.resource(), size, x, baseline, pdf_string(&simplify(text)));
+        let op = format!(
+            "BT {} {} {:.2} Tf {:.2} {:.2} Td {} Tj ET\n",
+            color.fill(),
+            font.resource(),
+            size,
+            x,
+            baseline,
+            pdf_string(&simplify(text))
+        );
         self.ops().push_str(&op);
     }
 
@@ -431,7 +439,12 @@ impl Pdf {
             );
             let page_text = format!("Page {} of {n}", i + 1);
             let w = text_width(&page_text, Font::Regular, 7.5);
-            let right = format!("BT {} /F1 7.5 Tf {:.2} 30 Td {} Tj ET\n", self.muted.fill(), MARGIN_L + CONTENT_W - w, pdf_string(&page_text));
+            let right = format!(
+                "BT {} /F1 7.5 Tf {:.2} 30 Td {} Tj ET\n",
+                self.muted.fill(),
+                MARGIN_L + CONTENT_W - w,
+                pdf_string(&page_text)
+            );
             self.pages[i].push_str(&footer);
             self.pages[i].push_str(&left);
             self.pages[i].push_str(&right);
@@ -455,7 +468,10 @@ impl Pdf {
         let fonts = [("F1", "Helvetica"), ("F2", "Helvetica-Bold"), ("F3", "Helvetica-Oblique"), ("F4", "Courier")];
         let mut font_refs = String::new();
         for (res, base) in fonts {
-            let id = add(format!("<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>").into_bytes(), &mut objects);
+            let id = add(
+                format!("<< /Type /Font /Subtype /Type1 /BaseFont /{base} /Encoding /WinAnsiEncoding >>").into_bytes(),
+                &mut objects,
+            );
             font_refs.push_str(&format!("/{res} {id} 0 R "));
         }
         let mut image_refs = String::new();
@@ -536,7 +552,12 @@ impl Pdf {
                 }
                 let kids = siblings(i);
                 if !kids.is_empty() {
-                    d.push_str(&format!(" /First {} 0 R /Last {} 0 R /Count -{}", id_of(kids[0]), id_of(*kids.last().unwrap()), kids.len()));
+                    d.push_str(&format!(
+                        " /First {} 0 R /Last {} 0 R /Count -{}",
+                        id_of(kids[0]),
+                        id_of(*kids.last().unwrap()),
+                        kids.len()
+                    ));
                 }
                 d.push_str(" >>");
                 items.push(d.into_bytes());
@@ -581,7 +602,13 @@ impl Pdf {
         for o in offsets {
             out.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
         }
-        out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R /Info {info_id} 0 R >>\nstartxref\n{xref}\n%%EOF\n", objects.len() + 1).as_bytes());
+        out.extend_from_slice(
+            format!(
+                "trailer\n<< /Size {} /Root 1 0 R /Info {info_id} 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+                objects.len() + 1
+            )
+            .as_bytes(),
+        );
         out
     }
 }
@@ -596,7 +623,8 @@ mod tests {
         assert_eq!(text_width("abc", Font::Mono, 10.0), 18.0);
         let lines = wrap("The quick brown fox jumps over the lazy dog", Font::Regular, 10.0, 80.0);
         assert!(lines.len() > 1 && lines.iter().all(|l| text_width(l, Font::Regular, 10.0) <= 80.0));
-        let long = wrap("C:\\Program Files\\VeryLongFolderNameWithoutSpaces\\AndMore\\setup.exe", Font::Mono, 9.0, 100.0);
+        let long =
+            wrap("C:\\Program Files\\VeryLongFolderNameWithoutSpaces\\AndMore\\setup.exe", Font::Mono, 9.0, 100.0);
         assert!(long.iter().all(|l| text_width(l, Font::Mono, 9.0) <= 100.0));
         assert_eq!(winansi('ü'), 0xFC);
         assert_eq!(winansi('€'), 0x80);
@@ -609,9 +637,23 @@ mod tests {
         pdf.title = "Test".into();
         pdf.heading("Section", 16.0, Rgb::hex(0x111111));
         for i in 0..120 {
-            pdf.paragraph(&format!("Line {i} with some text that wraps maybe"), Font::Regular, 10.0, Rgb::hex(0), MARGIN_L, CONTENT_W);
+            pdf.paragraph(
+                &format!("Line {i} with some text that wraps maybe"),
+                Font::Regular,
+                10.0,
+                Rgb::hex(0),
+                MARGIN_L,
+                CONTENT_W,
+            );
         }
-        pdf.code_block(&"Write-Host 'x'\n".repeat(80), MARGIN_L, CONTENT_W, 8.5, Rgb::hex(0xF3F4F6), Rgb::hex(0x111111));
+        pdf.code_block(
+            &"Write-Host 'x'\n".repeat(80),
+            MARGIN_L,
+            CONTENT_W,
+            8.5,
+            Rgb::hex(0xF3F4F6),
+            Rgb::hex(0x111111),
+        );
         assert!(pdf.page_count() >= 3);
         let bytes = pdf.finish();
         let s = String::from_utf8_lossy(&bytes);

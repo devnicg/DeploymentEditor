@@ -80,7 +80,12 @@ impl DeploymentEditorApp {
             });
 
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(p.window_bg).inner_margin(egui::Margin { left: 48, right: 48, top: 36, bottom: 24 }))
+            .frame(egui::Frame::new().fill(p.window_bg).inner_margin(egui::Margin {
+                left: 48,
+                right: 48,
+                top: 36,
+                bottom: 24,
+            }))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
                     ui.set_max_width(1100.0);
@@ -128,20 +133,49 @@ impl DeploymentEditorApp {
 
     fn bs_new(&mut self, ui: &mut egui::Ui) {
         ui.label(egui::RichText::new("New").font(semibold(28.0)));
-        muted(ui, "Every project is a self-contained folder with the PSADT framework and an Invoke-AppDeployToolkit.db.");
+        muted(
+            ui,
+            "Every project is a self-contained folder with the PSADT framework and an Invoke-AppDeployToolkit.db.",
+        );
         ui.add_space(20.0);
         self.template_cards(ui, true);
     }
 
     fn template_cards(&mut self, ui: &mut egui::Ui, large: bool) {
         let cards: [(&str, &str, &str, Cmd); 5] = [
-            (icon::FILE_PLUS, "Blank project", "Start with an empty install, uninstall and repair sequence.", Cmd::NewProject(NewKind::Blank)),
-            (icon::DISC, "Import MSI", "Reads product name, version and code — creates install & uninstall steps.", Cmd::NewProject(NewKind::Msi(String::new()))),
-            (icon::APP_WINDOW, "Import EXE", "Copies the installer into Files and adds a Start-ADTProcess step.", Cmd::NewProject(NewKind::Exe(String::new()))),
-            (icon::DOWNLOAD_SIMPLE, "Import from WinGet", "Search the WinGet catalog, download the installer and build the sequence.", Cmd::WinGetImport),
-            (icon::PACKAGE, "Demo project", "Open the bundled 7-Zip example to explore the editor.", Cmd::OpenDemoProject),
+            (
+                icon::FILE_PLUS,
+                "Blank project",
+                "Start with an empty install, uninstall and repair sequence.",
+                Cmd::NewProject(NewKind::Blank),
+            ),
+            (
+                icon::DISC,
+                "Import MSI",
+                "Reads product name, version and code — creates install & uninstall steps.",
+                Cmd::NewProject(NewKind::Msi(String::new())),
+            ),
+            (
+                icon::APP_WINDOW,
+                "Import EXE",
+                "Copies the installer into Files and adds a Start-ADTProcess step.",
+                Cmd::NewProject(NewKind::Exe(String::new())),
+            ),
+            (
+                icon::DOWNLOAD_SIMPLE,
+                "Import from WinGet",
+                "Search the WinGet catalog, download the installer and build the sequence.",
+                Cmd::WinGetImport,
+            ),
+            (
+                icon::PACKAGE,
+                "Demo project",
+                "Open the bundled 7-Zip example to explore the editor.",
+                Cmd::OpenDemoProject,
+            ),
         ];
-        let h = 152.0_f32; let _ = large;
+        let h = 152.0_f32;
+        let _ = large;
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(14.0, 14.0);
             for (ic, title, desc, cmd) in cards {
@@ -207,13 +241,20 @@ impl DeploymentEditorApp {
                         FontId::proportional(12.0),
                         p.text_muted,
                     );
-                    let x_rect = egui::Rect::from_center_size(rect.right_center() - Vec2::new(24.0, 0.0), Vec2::splat(26.0));
+                    let x_rect =
+                        egui::Rect::from_center_size(rect.right_center() - Vec2::new(24.0, 0.0), Vec2::splat(26.0));
                     let x_resp = ui.interact(x_rect, egui::Id::new(("forget", &db)), Sense::click());
                     if resp.hovered() || x_resp.hovered() {
                         if x_resp.hovered() {
                             ui.painter().rect_filled(x_rect, CornerRadius::same(6), p.pressed);
                         }
-                        ui.painter().text(x_rect.center(), Align2::CENTER_CENTER, icon::X, crate::theme::icon_font(14.0), p.text_muted);
+                        ui.painter().text(
+                            x_rect.center(),
+                            Align2::CENTER_CENTER,
+                            icon::X,
+                            crate::theme::icon_font(14.0),
+                            p.text_muted,
+                        );
                     }
                     if x_resp.on_hover_text("Remove from list").clicked() {
                         self.cmds.push(Cmd::ForgetRecent(db.clone()));
@@ -226,7 +267,13 @@ impl DeploymentEditorApp {
 
     fn bs_open(&mut self, ui: &mut egui::Ui) {
         ui.label(egui::RichText::new("Open").font(semibold(28.0)));
-        muted(ui, format!("Choose a project database ({DATABASE_FILE}) — projects from the PureBasic version open unchanged.").as_str());
+        muted(
+            ui,
+            format!(
+                "Choose a project database ({DATABASE_FILE}) — projects from the PureBasic version open unchanged."
+            )
+            .as_str(),
+        );
         ui.add_space(16.0);
         ui.horizontal(|ui| {
             if primary_button(ui, &format!("{}  Browse…", icon::FOLDER_OPEN)).clicked() {
@@ -256,58 +303,67 @@ impl DeploymentEditorApp {
                 .stroke(Stroke::new(1.0, p.border))
                 .corner_radius(CornerRadius::same(10))
                 .inner_margin(egui::Margin::same(18))
-                .show(ui, |ui| ui.vertical(|ui| {
-                    ui.set_width(420.0);
-                    ui.label(egui::RichText::new("Application").font(semibold(15.0)));
-                    ui.add_space(6.0);
-                    egui::Grid::new("info-grid").num_columns(2).spacing(Vec2::new(18.0, 8.0)).show(ui, |ui| {
-                        for (k, v) in [
-                            ("Project", &s.project_name),
-                            ("Name", &s.app_name),
-                            ("Version", &s.app_version),
-                            ("Vendor", &s.app_vendor),
-                            ("Architecture", &s.app_architecture),
-                            ("Language", &s.app_language),
-                            ("Author", &s.app_author),
-                        ] {
-                            ui.label(egui::RichText::new(k).color(p.text_muted));
-                            ui.label(if v.is_empty() { "—" } else { v.as_str() });
-                            ui.end_row();
+                .show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(420.0);
+                        ui.label(egui::RichText::new("Application").font(semibold(15.0)));
+                        ui.add_space(6.0);
+                        egui::Grid::new("info-grid").num_columns(2).spacing(Vec2::new(18.0, 8.0)).show(ui, |ui| {
+                            for (k, v) in [
+                                ("Project", &s.project_name),
+                                ("Name", &s.app_name),
+                                ("Version", &s.app_version),
+                                ("Vendor", &s.app_vendor),
+                                ("Architecture", &s.app_architecture),
+                                ("Language", &s.app_language),
+                                ("Author", &s.app_author),
+                            ] {
+                                ui.label(egui::RichText::new(k).color(p.text_muted));
+                                ui.label(if v.is_empty() { "—" } else { v.as_str() });
+                                ui.end_row();
+                            }
+                        });
+                        ui.add_space(10.0);
+                        if primary_button(ui, &format!("{}  Edit settings", icon::GEAR_SIX)).clicked() {
+                            self.cmds.push(Cmd::ProjectSettings);
                         }
-                    });
-                    ui.add_space(10.0);
-                    if primary_button(ui, &format!("{}  Edit settings", icon::GEAR_SIX)).clicked() {
-                        self.cmds.push(Cmd::ProjectSettings);
-                    }
-                }));
+                    })
+                });
             ui.add_space(14.0);
             egui::Frame::new()
                 .fill(p.panel_bg)
                 .stroke(Stroke::new(1.0, p.border))
                 .corner_radius(CornerRadius::same(10))
                 .inner_margin(egui::Margin::same(18))
-                .show(ui, |ui| ui.vertical(|ui| {
-                    ui.set_width(320.0);
-                    ui.label(egui::RichText::new("Sequences").font(semibold(15.0)));
-                    ui.add_space(6.0);
-                    for (i, label) in ["Installation", "Uninstall", "Repair"].iter().enumerate() {
-                        ui.horizontal(|ui| {
-                            ui.label(*label);
-                            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                let n = self.counts[i];
-                                ui.label(it(format!("{n} step{}", if n == 1 { "" } else { "s" })).color(p.text_muted));
+                .show(ui, |ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(320.0);
+                        ui.label(egui::RichText::new("Sequences").font(semibold(15.0)));
+                        ui.add_space(6.0);
+                        for (i, label) in ["Installation", "Uninstall", "Repair"].iter().enumerate() {
+                            ui.horizontal(|ui| {
+                                ui.label(*label);
+                                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                    let n = self.counts[i];
+                                    ui.label(
+                                        it(format!("{n} step{}", if n == 1 { "" } else { "s" })).color(p.text_muted),
+                                    );
+                                });
                             });
-                        });
-                    }
-                    ui.add_space(10.0);
-                    let gen = folder.join(crate::project::DEPLOYMENT_FILE);
-                    let when = std::fs::metadata(&gen)
-                        .and_then(|m| m.modified())
-                        .ok()
-                        .map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string());
-                    ui.label(egui::RichText::new("Deployment file").font(semibold(13.0)));
-                    muted(ui, &when.map(|w| format!("Last generated {w}")).unwrap_or_else(|| "Not generated yet".into()));
-                }));
+                        }
+                        ui.add_space(10.0);
+                        let gen = folder.join(crate::project::DEPLOYMENT_FILE);
+                        let when = std::fs::metadata(&gen)
+                            .and_then(|m| m.modified())
+                            .ok()
+                            .map(|t| chrono::DateTime::<chrono::Local>::from(t).format("%Y-%m-%d %H:%M").to_string());
+                        ui.label(egui::RichText::new("Deployment file").font(semibold(13.0)));
+                        muted(
+                            ui,
+                            &when.map(|w| format!("Last generated {w}")).unwrap_or_else(|| "Not generated yet".into()),
+                        );
+                    })
+                });
         });
     }
 
@@ -316,15 +372,28 @@ impl DeploymentEditorApp {
         ui.horizontal(|ui| {
             let (r, _) = ui.allocate_exact_size(Vec2::splat(72.0), Sense::hover());
             ui.painter().rect_filled(r, CornerRadius::same(18), p.accent);
-            ui.painter().text(r.center(), Align2::CENTER_CENTER, icon::PACKAGE, crate::theme::icon_font(42.0), p.on_accent);
+            ui.painter().text(
+                r.center(),
+                Align2::CENTER_CENTER,
+                icon::PACKAGE,
+                crate::theme::icon_font(42.0),
+                p.on_accent,
+            );
             ui.add_space(10.0);
             ui.vertical(|ui| {
                 ui.label(egui::RichText::new("Deployment Editor").font(semibold(28.0)));
-                muted(ui, &format!(
-                    "Version {} ({}) · Rust edition · by TUGI.CH",
-                    env!("CARGO_PKG_VERSION"),
-                    match std::env::consts::ARCH { "aarch64" => "ARM64", "x86_64" => "x64", a => a }
-                ));
+                muted(
+                    ui,
+                    &format!(
+                        "Version {} ({}) · Rust edition · by TUGI.CH",
+                        env!("CARGO_PKG_VERSION"),
+                        match std::env::consts::ARCH {
+                            "aarch64" => "ARM64",
+                            "x86_64" => "x64",
+                            a => a,
+                        }
+                    ),
+                );
                 muted(ui, &format!("Graphics: {}", self.graphics));
             });
         });
@@ -344,7 +413,10 @@ impl DeploymentEditorApp {
             }
         });
         ui.add_space(18.0);
-        muted(ui, "PSAppDeployToolkit is licensed under the GNU LGPLv3. Icons: Phosphor (MIT). UI: egui (MIT/Apache-2.0).");
+        muted(
+            ui,
+            "PSAppDeployToolkit is licensed under the GNU LGPLv3. Icons: Phosphor (MIT). UI: egui (MIT/Apache-2.0).",
+        );
         ui.add_space(6.0);
         muted(ui, &format!("Resources: {}", self.paths.root.display()));
         if let Some(e) = &self.catalog_error {
@@ -368,7 +440,13 @@ fn nav_item(ui: &mut egui::Ui, ic: &str, label: &str, selected: bool) -> egui::R
     } else if resp.hovered() {
         ui.painter().rect_filled(rect, CornerRadius::same(8), overlay.gamma_multiply(0.6));
     }
-    ui.painter().text(rect.left_center() + Vec2::new(22.0, 0.0), Align2::CENTER_CENTER, ic, crate::theme::icon_font(18.0), p.on_accent);
+    ui.painter().text(
+        rect.left_center() + Vec2::new(22.0, 0.0),
+        Align2::CENTER_CENTER,
+        ic,
+        crate::theme::icon_font(18.0),
+        p.on_accent,
+    );
     ui.painter().text(
         rect.left_center() + Vec2::new(42.0, 0.0),
         Align2::LEFT_CENTER,

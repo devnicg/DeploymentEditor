@@ -167,7 +167,14 @@ mod tests {
             ("none", vec![]),
             ("one ok", vec![(1, "Write-Host 'hi'\n".into())]),
             ("one bad", vec![(2, "if ($a {\n  Write-Host 'x'\n".into())]),
-            ("mixed", vec![(3, "Get-Process | Out-Null".into()), (4, "Write-Host \"umlaut äöü".into()), (5, "$x = @(1,2".into())]),
+            (
+                "mixed",
+                vec![
+                    (3, "Get-Process | Out-Null".into()),
+                    (4, "Write-Host \"umlaut äöü".into()),
+                    (5, "$x = @(1,2".into()),
+                ],
+            ),
         ];
         for (name, items) in cases {
             let input = dir.join(format!("{}.json", name.replace(' ', "_")));
@@ -175,11 +182,20 @@ mod tests {
             let _ = std::fs::remove_file(&output);
             write_syntax_input(&input, &items).unwrap();
             let out = Command::new(&pwsh)
-                .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encode_ps(&syntax_check_script(&input, &output))])
+                .args([
+                    "-NoProfile",
+                    "-NonInteractive",
+                    "-EncodedCommand",
+                    &encode_ps(&syntax_check_script(&input, &output)),
+                ])
                 .output()
                 .unwrap();
-            assert!(out.stdout.is_empty() || String::from_utf8_lossy(&out.stdout).trim().is_empty(), "no console output expected");
-            let bytes = std::fs::read(&output).unwrap_or_else(|_| panic!("{name}: no output file; {}", String::from_utf8_lossy(&out.stderr)));
+            assert!(
+                out.stdout.is_empty() || String::from_utf8_lossy(&out.stdout).trim().is_empty(),
+                "no console output expected"
+            );
+            let bytes = std::fs::read(&output)
+                .unwrap_or_else(|_| panic!("{name}: no output file; {}", String::from_utf8_lossy(&out.stderr)));
             let res = parse_syntax_output(&bytes);
             eprintln!("{name}: {res:?}\n  raw: {}", String::from_utf8_lossy(&bytes).trim());
             let res = res.unwrap_or_else(|e| panic!("{name}: {e}"));
@@ -195,7 +211,10 @@ mod tests {
         // A failing script reports a readable message
         let output = dir.join("broken.out.json");
         let script = syntax_check_script(&dir.join("does-not-exist.json"), &output);
-        Command::new(&pwsh).args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encode_ps(&script)]).output().unwrap();
+        Command::new(&pwsh)
+            .args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encode_ps(&script)])
+            .output()
+            .unwrap();
         let err = parse_syntax_output(&std::fs::read(&output).unwrap()).unwrap_err().to_string();
         eprintln!("broken: {err}");
         assert!(err.contains("does-not-exist"));
@@ -209,7 +228,11 @@ mod tests {
         let catalog = crate::catalog::Catalog::load(&paths.psadt_database()).unwrap();
         let dir = std::env::temp_dir().join("de-syntax-demo");
         let _ = std::fs::remove_dir_all(&dir);
-        let src = std::env::var("DE_SYNTAX_PROJECT").ok().filter(|s| !s.is_empty()).map(std::path::PathBuf::from).unwrap_or_else(|| paths.demo_project());
+        let src = std::env::var("DE_SYNTAX_PROJECT")
+            .ok()
+            .filter(|s| !s.is_empty())
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(|| paths.demo_project());
         crate::project::copy_dir_all(&src, &dir).unwrap();
         let project = crate::project::Project::open(&dir.join(crate::project::DATABASE_FILE)).unwrap();
         let mut items = Vec::new();
@@ -224,7 +247,15 @@ mod tests {
         let input = dir.join("in.json");
         let output = dir.join("out.json");
         write_syntax_input(&input, &items).unwrap();
-        Command::new(&pwsh).args(["-NoProfile", "-NonInteractive", "-EncodedCommand", &encode_ps(&syntax_check_script(&input, &output))]).output().unwrap();
+        Command::new(&pwsh)
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-EncodedCommand",
+                &encode_ps(&syntax_check_script(&input, &output)),
+            ])
+            .output()
+            .unwrap();
         let res = parse_syntax_output(&std::fs::read(&output).unwrap()).unwrap();
         assert!(res.is_empty(), "unexpected syntax errors: {res:?}");
     }
@@ -235,9 +266,13 @@ mod tests {
         assert!(parse_syntax_output(b"{\"errors\":null}").unwrap().is_empty());
         let one = parse_syntax_output(br#"{"errors":{"id":7,"line":2,"message":"x"}}"#).unwrap();
         assert_eq!(one, vec![(7, 2, "x".to_string())]);
-        let wrapped = parse_syntax_output(br#"{"errors":{"value":[{"id":1,"line":1,"message":"a"}],"Count":1}}"#).unwrap();
+        let wrapped =
+            parse_syntax_output(br#"{"errors":{"value":[{"id":1,"line":1,"message":"a"}],"Count":1}}"#).unwrap();
         assert_eq!(wrapped.len(), 1);
-        assert!(parse_syntax_output(br#"{"failure":"Access denied"}"#).unwrap_err().to_string().contains("Access denied"));
+        assert!(parse_syntax_output(br#"{"failure":"Access denied"}"#)
+            .unwrap_err()
+            .to_string()
+            .contains("Access denied"));
     }
     #[test]
     fn base64_works() {

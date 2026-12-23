@@ -15,6 +15,7 @@ impl AppPaths {
     /// 1. `DEPLOYMENT_EDITOR_HOME` environment variable
     /// 2. the folder that contains the executable
     /// 3. the current working directory
+    ///
     /// The first candidate that contains `Databases/PSADT.sqlite` wins.
     pub fn detect() -> Self {
         let mut candidates: Vec<PathBuf> = Vec::new();

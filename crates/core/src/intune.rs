@@ -130,7 +130,11 @@ pub fn permission_hint(auth: &Auth, claims: Option<&Value>, status: u16) -> Stri
         .and_then(|c| c["scp"].as_str())
         .map(|s| s.split_whitespace().map(str::to_string).collect())
         .unwrap_or_default();
-    let has = |list: &[String]| list.iter().any(|r| r.eq_ignore_ascii_case(REQUIRED_PERMISSION) || r.eq_ignore_ascii_case("DeviceManagementApps.ReadWrite"));
+    let has = |list: &[String]| {
+        list.iter().any(|r| {
+            r.eq_ignore_ascii_case(REQUIRED_PERMISSION) || r.eq_ignore_ascii_case("DeviceManagementApps.ReadWrite")
+        })
+    };
     let tenant = claims.and_then(|c| c["tid"].as_str()).unwrap_or("?");
     let list = |l: &[String]| if l.is_empty() { "none".to_string() } else { l.join(", ") };
     match auth {
@@ -205,7 +209,8 @@ fn short_intune_message(v: &Value) -> String {
 
 fn parse_token(v: &Value) -> Result<Token> {
     let access = v["access_token"].as_str().ok_or_else(|| anyhow!("Sign-in failed: {}", aad_error(v)))?;
-    let secs = v["expires_in"].as_u64().or_else(|| v["expires_in"].as_str().and_then(|s| s.parse().ok())).unwrap_or(3600);
+    let secs =
+        v["expires_in"].as_u64().or_else(|| v["expires_in"].as_str().and_then(|s| s.parse().ok())).unwrap_or(3600);
     Ok(Token {
         access_token: access.to_string(),
         refresh_token: v["refresh_token"].as_str().map(str::to_string),
@@ -276,7 +281,13 @@ pub fn device_code_start(ep: &Endpoints, tenant: &str, client_id: &str) -> Resul
 }
 
 /// Wait until the user finished the device sign-in. `cancelled()` is checked between polls.
-pub fn device_code_wait(ep: &Endpoints, tenant: &str, client_id: &str, prompt: &DeviceCodePrompt, cancelled: &dyn Fn() -> bool) -> Result<Token> {
+pub fn device_code_wait(
+    ep: &Endpoints,
+    tenant: &str,
+    client_id: &str,
+    prompt: &DeviceCodePrompt,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Token> {
     let tenant = if tenant.trim().is_empty() { "organizations" } else { tenant.trim() };
     let url = token_url(ep, tenant);
     let agent = agent_for(&url);
@@ -329,9 +340,15 @@ impl Graph {
             return Ok(());
         }
         self.token = match &self.auth {
-            Auth::ClientSecret { tenant, client_id, secret } => token_client_secret(&self.ep, tenant, client_id, secret)?,
+            Auth::ClientSecret { tenant, client_id, secret } => {
+                token_client_secret(&self.ep, tenant, client_id, secret)?
+            }
             Auth::DeviceCode { tenant, client_id } => {
-                let rt = self.token.refresh_token.clone().ok_or_else(|| anyhow!("The sign-in expired. Please sign in again."))?;
+                let rt = self
+                    .token
+                    .refresh_token
+                    .clone()
+                    .ok_or_else(|| anyhow!("The sign-in expired. Please sign in again."))?;
                 let t = if tenant.trim().is_empty() { "organizations" } else { tenant.as_str() };
                 token_refresh(&self.ep, t, client_id, &rt)?
             }
@@ -342,7 +359,11 @@ impl Graph {
     /// Graph request with retries for throttling / transient errors.
     pub fn call(&mut self, method: &str, path: &str, body: Option<&Value>) -> Result<Value> {
         self.ensure_token()?;
-        let url = if path.starts_with("http") { path.to_string() } else { format!("{}/{}", self.ep.graph, path.trim_start_matches('/')) };
+        let url = if path.starts_with("http") {
+            path.to_string()
+        } else {
+            format!("{}/{}", self.ep.graph, path.trim_start_matches('/'))
+        };
         let mut attempt = 0;
         let mut renewed = false;
         loop {
@@ -438,8 +459,15 @@ pub enum MinOs {
 }
 
 impl MinOs {
-    pub const ALL: [MinOs; 7] =
-        [MinOs::W10_1607, MinOs::W10_21H2, MinOs::W10_22H2, MinOs::W11_21H2, MinOs::W11_22H2, MinOs::W11_23H2, MinOs::W11_24H2];
+    pub const ALL: [MinOs; 7] = [
+        MinOs::W10_1607,
+        MinOs::W10_21H2,
+        MinOs::W10_22H2,
+        MinOs::W11_21H2,
+        MinOs::W11_22H2,
+        MinOs::W11_23H2,
+        MinOs::W11_24H2,
+    ];
     pub fn label(&self) -> &'static str {
         match self {
             MinOs::W10_1607 => "Windows 10 1607",
@@ -552,7 +580,10 @@ pub struct ExistingApp {
 /// Win32 apps whose display name contains `name` (case-insensitive; filtered locally).
 pub fn find_apps(graph: &mut Graph, name: &str) -> Result<Vec<ExistingApp>> {
     let filter = "isof('microsoft.graph.win32LobApp')";
-    let mut url = format!("deviceAppManagement/mobileApps?$filter={}&$select=id,displayName,displayVersion,publisher&$top=999", urlencode(filter));
+    let mut url = format!(
+        "deviceAppManagement/mobileApps?$filter={}&$select=id,displayName,displayVersion,publisher&$top=999",
+        urlencode(filter)
+    );
     let needle = name.trim().to_lowercase();
     let mut out = Vec::new();
     for _ in 0..20 {
@@ -573,7 +604,7 @@ pub fn find_apps(graph: &mut Graph, name: &str) -> Result<Vec<ExistingApp>> {
             None => break,
         }
     }
-    out.sort_by(|a, b| a.display_name.to_lowercase().cmp(&b.display_name.to_lowercase()));
+    out.sort_by_key(|a| a.display_name.to_lowercase());
     Ok(out)
 }
 
@@ -607,12 +638,17 @@ pub fn upload(
     let app_id = match existing {
         None => {
             progress(0.02, "Creating the Win32 app in Intune".into());
-            let v = graph.call("POST", "deviceAppManagement/mobileApps", Some(&app_body(spec, &pkg.setup_file, true)))?;
+            let v =
+                graph.call("POST", "deviceAppManagement/mobileApps", Some(&app_body(spec, &pkg.setup_file, true)))?;
             v["id"].as_str().ok_or_else(|| anyhow!("Intune did not return an app id"))?.to_string()
         }
         Some(id) => {
             progress(0.02, "Updating the app properties".into());
-            graph.call("PATCH", &format!("deviceAppManagement/mobileApps/{id}"), Some(&app_body(spec, &pkg.setup_file, true)))?;
+            graph.call(
+                "PATCH",
+                &format!("deviceAppManagement/mobileApps/{id}"),
+                Some(&app_body(spec, &pkg.setup_file, true)),
+            )?;
             id.to_string()
         }
     };
@@ -650,7 +686,11 @@ pub fn upload(
         if cancelled() {
             bail!(
                 "Upload cancelled. {}",
-                if existing.is_none() { "The app was created in Intune without content — upload again to complete it, or delete it." } else { "The app keeps its previous content." }
+                if existing.is_none() {
+                    "The app was created in Intune without content — upload again to complete it, or delete it."
+                } else {
+                    "The app keeps its previous content."
+                }
             );
         }
         if sas_age.elapsed() > Duration::from_secs(7 * 60) {
@@ -674,7 +714,9 @@ pub fn upload(
                     ok = true;
                     break;
                 }
-                Ok(mut r) => last_err = format!("HTTP {}: {}", r.status(), r.body_mut().read_to_string().unwrap_or_default()),
+                Ok(mut r) => {
+                    last_err = format!("HTTP {}: {}", r.status(), r.body_mut().read_to_string().unwrap_or_default())
+                }
                 Err(e) => last_err = e.to_string(),
             }
             std::thread::sleep(Duration::from_secs(3 + attempt * 4));
@@ -777,7 +819,8 @@ impl IntuneAppSettings {
         let name = p.setting(keys::APP_NAME).trim();
         let version = p.setting(keys::APP_VERSION).trim();
         let arch = p.setting(keys::APP_ARCH).trim();
-        s.display_name = [vendor, name, version, arch].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" ");
+        s.display_name =
+            [vendor, name, version, arch].iter().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(" ");
         s.publisher = if vendor.is_empty() { s.publisher } else { vendor.to_string() };
         s.version = version.to_string();
         if p.setting(SETTINGS_KEY).is_empty() {
@@ -832,7 +875,10 @@ mod tests {
         // App registration without any application permission
         let c = token_claims(&fake_jwt(json!({"tid": "abc", "roles": []}))).unwrap();
         let h = permission_hint(&app, Some(&c), 401);
-        assert!(h.contains("token has no Intune permission") && h.contains("Grant admin consent") && h.contains("none"), "{h}");
+        assert!(
+            h.contains("token has no Intune permission") && h.contains("Grant admin consent") && h.contains("none"),
+            "{h}"
+        );
         assert!(!h.contains("Delegated"));
 
         // Added as delegated instead of application
@@ -840,14 +886,16 @@ mod tests {
         assert!(permission_hint(&app, Some(&c), 401).contains("*Delegated*"));
 
         // Permission present: license / tenant hint
-        let c = token_claims(&fake_jwt(json!({"tid": "abc", "roles": ["DeviceManagementApps.ReadWrite.All"]}))).unwrap();
+        let c =
+            token_claims(&fake_jwt(json!({"tid": "abc", "roles": ["DeviceManagementApps.ReadWrite.All"]}))).unwrap();
         let h = permission_hint(&app, Some(&c), 401);
         assert!(h.contains("Intune license") && h.contains("abc"), "{h}");
 
         // Delegated sign-in
         let c = token_claims(&fake_jwt(json!({"tid": "abc", "scp": "openid profile"}))).unwrap();
         assert!(permission_hint(&user, Some(&c), 403).contains("openid, profile"));
-        let c = token_claims(&fake_jwt(json!({"tid": "abc", "scp": "DeviceManagementApps.ReadWrite.All openid"}))).unwrap();
+        let c =
+            token_claims(&fake_jwt(json!({"tid": "abc", "scp": "DeviceManagementApps.ReadWrite.All openid"}))).unwrap();
         assert!(permission_hint(&user, Some(&c), 403).contains("Intune role"));
 
         // Not a JWT
@@ -917,18 +965,28 @@ mod tests {
             })
             .collect();
         std::fs::write(src.join("Files").join("setup.bin"), big).unwrap();
-        let pkg = crate::intunewin::build_encrypted(&src, "Invoke-AppDeployToolkit.exe", &root.join("work"), &mut |_, _| {}).unwrap();
+        let pkg =
+            crate::intunewin::build_encrypted(&src, "Invoke-AppDeployToolkit.exe", &root.join("work"), &mut |_, _| {})
+                .unwrap();
 
         let ep = Endpoints::default();
         assert!(ep.graph.starts_with("http://127.0.0.1"), "set DE_GRAPH_BASE / DE_LOGIN_BASE to the mock server");
         let token = token_client_secret(&ep, "tenant-1", "client-1", "secret-1").unwrap();
-        let auth = Auth::ClientSecret { tenant: "tenant-1".into(), client_id: "client-1".into(), secret: "secret-1".into() };
+        let auth =
+            Auth::ClientSecret { tenant: "tenant-1".into(), client_id: "client-1".into(), secret: "secret-1".into() };
         let mut graph = Graph::new(ep.clone(), auth, token);
-        assert!(token_client_secret(&ep, "tenant-1", "client-1", "wrong").unwrap_err().to_string().contains("invalid_client"));
+        assert!(token_client_secret(&ep, "tenant-1", "client-1", "wrong")
+            .unwrap_err()
+            .to_string()
+            .contains("invalid_client"));
 
         // App registration without Intune permission: readable hint, one retry with a fresh token
         let t = token_client_secret(&ep, "tenant-1", "client-noperm", "secret-noperm").unwrap();
-        let noperm = Auth::ClientSecret { tenant: "tenant-1".into(), client_id: "client-noperm".into(), secret: "secret-noperm".into() };
+        let noperm = Auth::ClientSecret {
+            tenant: "tenant-1".into(),
+            client_id: "client-noperm".into(),
+            secret: "secret-noperm".into(),
+        };
         let mut g = Graph::new(ep.clone(), noperm, t);
         let err = g.call("POST", "deviceAppManagement/mobileApps", Some(&json!({}))).unwrap_err().to_string();
         eprintln!("{err}");
@@ -980,9 +1038,14 @@ mod live_tests {
     #[ignore]
     fn real_login_reports_readable_error() {
         let ep = super::Endpoints::default();
-        let err = super::token_client_secret(&ep, "00000000-0000-0000-0000-000000000001", "11111111-1111-1111-1111-111111111111", "x")
-            .unwrap_err()
-            .to_string();
+        let err = super::token_client_secret(
+            &ep,
+            "00000000-0000-0000-0000-000000000001",
+            "11111111-1111-1111-1111-111111111111",
+            "x",
+        )
+        .unwrap_err()
+        .to_string();
         eprintln!("{err}");
         assert!(err.contains("AADSTS"), "{err}");
     }

@@ -5,7 +5,7 @@ use egui_phosphor::regular as icon;
 
 use crate::app::{Cmd, DeploymentEditorApp, InspectorTab};
 use crate::theme::semibold;
-use crate::widgets::{it, field_label, icon_button, muted, primary_button, secondary_button, segmented};
+use crate::widgets::{field_label, icon_button, it, muted, primary_button, secondary_button, segmented};
 
 impl DeploymentEditorApp {
     pub(super) fn inspector(&mut self, ui: &mut egui::Ui) {
@@ -23,18 +23,28 @@ impl DeploymentEditorApp {
 
         // Header -----------------------------------------------------------
         ui.horizontal(|ui| {
-            let (ic, col) = if draft.is_custom_script() { (icon::CODE, p.script) } else { (crate::ui::library::verb_icon(&draft.command), p.accent) };
+            let (ic, col) = if draft.is_custom_script() {
+                (icon::CODE, p.script)
+            } else {
+                (crate::ui::library::verb_icon(&draft.command), p.accent)
+            };
             let (r, _) = ui.allocate_exact_size(Vec2::splat(38.0), egui::Sense::hover());
             ui.painter().rect_filled(r, CornerRadius::same(9), col.gamma_multiply(0.14));
             ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, ic, crate::theme::icon_font(21.0), col);
             ui.vertical(|ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
                 ui.add(egui::Label::new(egui::RichText::new(&draft.name).font(semibold(15.5))).truncate());
-                let cmd = if draft.is_custom_script() { "Custom PowerShell script".to_string() } else { draft.command.clone() };
+                let cmd = if draft.is_custom_script() {
+                    "Custom PowerShell script".to_string()
+                } else {
+                    draft.command.clone()
+                };
                 ui.label(egui::RichText::new(cmd).monospace().size(12.0).color(p.text_muted));
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                if !draft.is_custom_script() && icon_button(ui, icon::QUESTION, "Online help for this command (F1)").clicked() {
+                if !draft.is_custom_script()
+                    && icon_button(ui, icon::QUESTION, "Online help for this command (F1)").clicked()
+                {
                     self.cmds.push(Cmd::CommandHelp);
                 }
             });
@@ -42,7 +52,11 @@ impl DeploymentEditorApp {
         ui.add_space(10.0);
         let mut tab = self.inspector_tab;
         let params_label = if draft.is_custom_script() { "Script".to_string() } else { "Parameters".to_string() };
-        if segmented(ui, &mut tab, &[(InspectorTab::Options, "Options".into()), (InspectorTab::Parameters, params_label)]) {
+        if segmented(
+            ui,
+            &mut tab,
+            &[(InspectorTab::Options, "Options".into()), (InspectorTab::Parameters, params_label)],
+        ) {
             self.inspector_tab = tab;
         }
         ui.add_space(8.0);
@@ -54,7 +68,8 @@ impl DeploymentEditorApp {
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     ui.add_enabled_ui(self.dirty, |ui| {
-                        if primary_button(ui, &format!("{}  Save", icon::FLOPPY_DISK)).on_hover_text("Ctrl+S").clicked() {
+                        if primary_button(ui, &format!("{}  Save", icon::FLOPPY_DISK)).on_hover_text("Ctrl+S").clicked()
+                        {
                             self.cmds.push(Cmd::Save);
                         }
                         if secondary_button(ui, "Revert").clicked() {
@@ -70,7 +85,11 @@ impl DeploymentEditorApp {
                         }
                     });
                 });
-                ui.label(egui::RichText::new("Changes are also saved when you select another step.").size(11.0).color(p.text_faint));
+                ui.label(
+                    egui::RichText::new("Changes are also saved when you select another step.")
+                        .size(11.0)
+                        .color(p.text_faint),
+                );
             });
 
         // Body ---------------------------------------------------------------
@@ -100,7 +119,11 @@ impl DeploymentEditorApp {
         let mut changed = false;
         field_label(ui, "Name", None);
         changed |= ui
-            .add(egui::TextEdit::singleline(&mut d.name).desired_width(f32::INFINITY).margin(egui::Margin::symmetric(8, 6)))
+            .add(
+                egui::TextEdit::singleline(&mut d.name)
+                    .desired_width(f32::INFINITY)
+                    .margin(egui::Margin::symmetric(8, 6)),
+            )
             .changed();
         ui.add_space(4.0);
         field_label(ui, "Description", Some("written as a # comment"));
@@ -140,7 +163,10 @@ impl DeploymentEditorApp {
             .checkbox(&mut d.continue_on_error, "Continue on error")
             .on_hover_text("Adds -ErrorAction SilentlyContinue")
             .changed();
-        changed |= ui.checkbox(&mut d.disabled, "Disable this action").on_hover_text("Disabled steps are not generated").changed();
+        changed |= ui
+            .checkbox(&mut d.disabled, "Disable this action")
+            .on_hover_text("Disabled steps are not generated")
+            .changed();
         ui.add_space(10.0);
         egui::Frame::new()
             .fill(p.hover)
@@ -153,7 +179,9 @@ impl DeploymentEditorApp {
                 preview.disabled = false;
                 let line = crate::generator::build_script(std::slice::from_ref(&preview), &self.catalog);
                 if d.disabled {
-                    ui.label(it("Disabled — this step is skipped when the script is generated.").size(11.5).color(p.warning));
+                    ui.label(
+                        it("Disabled — this step is skipped when the script is generated.").size(11.5).color(p.warning),
+                    );
                 }
                 let line: String = line
                     .trim_start_matches("\r\n")
@@ -193,7 +221,10 @@ impl DeploymentEditorApp {
             if self.only_set_params && !is_set {
                 continue;
             }
-            if !q.is_empty() && !param.name.to_lowercase().contains(&q) && !param.description.to_lowercase().contains(&q) {
+            if !q.is_empty()
+                && !param.name.to_lowercase().contains(&q)
+                && !param.description.to_lowercase().contains(&q)
+            {
                 continue;
             }
             shown += 1;
@@ -212,7 +243,8 @@ impl DeploymentEditorApp {
                                 changed = true;
                             }
                             if param.required {
-                                ui.label(egui::RichText::new("*").color(p.danger)).on_hover_text("Mandatory in at least one parameter set");
+                                ui.label(egui::RichText::new("*").color(p.danger))
+                                    .on_hover_text("Mandatory in at least one parameter set");
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 ui.label(egui::RichText::new("switch").size(11.0).color(p.text_faint));
@@ -222,7 +254,8 @@ impl DeploymentEditorApp {
                         ui.horizontal(|ui| {
                             ui.label(egui::RichText::new(&param.name).font(semibold(13.0)));
                             if param.required {
-                                ui.label(egui::RichText::new("*").color(p.danger)).on_hover_text("Mandatory in at least one parameter set");
+                                ui.label(egui::RichText::new("*").color(p.danger))
+                                    .on_hover_text("Mandatory in at least one parameter set");
                             }
                             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                                 ui.label(egui::RichText::new(&param.ptype).size(11.0).color(p.text_faint));

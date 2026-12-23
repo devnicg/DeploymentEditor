@@ -1,2 +1,4 @@
 /target
 *.pdb
+node_modules/
+apps/web/dist/

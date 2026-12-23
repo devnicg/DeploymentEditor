@@ -228,9 +228,13 @@ impl CondKind {
             CondKind::DeployMode => Cond::DeployMode { mode: "Interactive".into(), is: true },
             CondKind::File => Cond::File { path: String::new(), folder: false, exists: true },
             CondKind::RegistryKey => Cond::RegistryKey { key: String::new(), exists: true },
-            CondKind::RegistryValue => {
-                Cond::RegistryValue { key: String::new(), name: String::new(), op: None, data: String::new(), exists: true }
-            }
+            CondKind::RegistryValue => Cond::RegistryValue {
+                key: String::new(),
+                name: String::new(),
+                op: None,
+                data: String::new(),
+                exists: true,
+            },
             CondKind::App => Cond::App { name: String::new(), exact: false, installed: true },
             CondKind::Process => Cond::Process { name: String::new(), running: true },
             CondKind::Expression => Cond::Expression { code: String::new() },
@@ -389,15 +393,23 @@ impl Cond {
         match self {
             Cond::Variable { name, op, value } => format!("{} {} {}", name.trim(), op.ps(), value_ps(value)),
             Cond::System { flag, is } => negate(flag.var().to_string(), *is),
-            Cond::OsVersion { op, version } => format!("[version]$envOSVersion {} [version]{}", op.ps(), quote(version.trim())),
+            Cond::OsVersion { op, version } => {
+                format!("[version]$envOSVersion {} [version]{}", op.ps(), quote(version.trim()))
+            }
             Cond::DeployMode { mode, is } => {
                 format!("$adtSession.DeployMode {} {}", if *is { "-eq" } else { "-ne" }, quote(mode.trim()))
             }
             Cond::File { path, folder, exists } => negate(
-                format!("Test-Path -LiteralPath {} -PathType {}", quote(path.trim()), if *folder { "Container" } else { "Leaf" }),
+                format!(
+                    "Test-Path -LiteralPath {} -PathType {}",
+                    quote(path.trim()),
+                    if *folder { "Container" } else { "Leaf" }
+                ),
                 *exists,
             ),
-            Cond::RegistryKey { key, exists } => negate(format!("Test-Path -LiteralPath {}", quote(&registry_ps_path(key))), *exists),
+            Cond::RegistryKey { key, exists } => {
+                negate(format!("Test-Path -LiteralPath {}", quote(&registry_ps_path(key))), *exists)
+            }
             Cond::RegistryValue { key, name, op, data, exists } => {
                 let get = format!(
                     "Get-ItemProperty -LiteralPath {} -Name {} -ErrorAction SilentlyContinue",
@@ -416,9 +428,10 @@ impl Cond {
                 }
                 negate(s, *installed)
             }
-            Cond::Process { name, running } => {
-                negate(format!("Get-Process -Name {} -ErrorAction SilentlyContinue", quote(&process_name(name))), *running)
-            }
+            Cond::Process { name, running } => negate(
+                format!("Get-Process -Name {} -ErrorAction SilentlyContinue", quote(&process_name(name))),
+                *running,
+            ),
             Cond::Expression { code } => code.trim().to_string(),
         }
     }
@@ -436,7 +449,9 @@ impl Cond {
                 let name = windows_name(version).map(|n| format!(" ({n})")).unwrap_or_default();
                 format!("Windows version {} {}{name}", op.label(), or_blank(version))
             }
-            Cond::DeployMode { mode, is } => format!("Deploy mode {} {}", if *is { "is" } else { "is not" }, or_blank(mode)),
+            Cond::DeployMode { mode, is } => {
+                format!("Deploy mode {} {}", if *is { "is" } else { "is not" }, or_blank(mode))
+            }
             Cond::File { path, folder, exists } => format!(
                 "{} {} {}",
                 if *folder { "Folder" } else { "File" },
@@ -453,7 +468,9 @@ impl Cond {
                     or_blank(name),
                     if *exists { "exists" } else { "does not exist" }
                 ),
-                Some(op) => format!("Registry value {}\\{} {} {}", or_blank(key), or_blank(name), op.label(), or_blank(data)),
+                Some(op) => {
+                    format!("Registry value {}\\{} {} {}", or_blank(key), or_blank(name), op.label(), or_blank(data))
+                }
             },
             Cond::App { name, installed, .. } => {
                 format!("{} {}", or_blank(name), if *installed { "is installed" } else { "is not installed" })
@@ -478,14 +495,17 @@ impl Cond {
                 }
             }
             Cond::OsVersion { version, .. } => {
-                let ok = version.trim().split('.').all(|p| p.parse::<u32>().is_ok()) && version.trim().split('.').count() >= 2;
+                let ok = version.trim().split('.').all(|p| p.parse::<u32>().is_ok())
+                    && version.trim().split('.').count() >= 2;
                 if !ok {
                     out.push("Enter a version like 10.0.22631.".into());
                 }
             }
             Cond::DeployMode { mode, .. } if empty(mode) => out.push("Choose a deploy mode.".into()),
             Cond::File { path, .. } if empty(path) => out.push("Enter a path.".into()),
-            Cond::RegistryKey { key, .. } if empty(key) => out.push("Enter a registry key, e.g. HKLM\\SOFTWARE\\Vendor.".into()),
+            Cond::RegistryKey { key, .. } if empty(key) => {
+                out.push("Enter a registry key, e.g. HKLM\\SOFTWARE\\Vendor.".into())
+            }
             Cond::RegistryValue { key, name, .. } => {
                 if empty(key) {
                     out.push("Enter a registry key, e.g. HKLM\\SOFTWARE\\Vendor.".into());
@@ -494,7 +514,9 @@ impl Cond {
                     out.push("Enter the name of the registry value.".into());
                 }
             }
-            Cond::App { name, .. } if empty(name) => out.push("Enter the application name as shown in Apps & features.".into()),
+            Cond::App { name, .. } if empty(name) => {
+                out.push("Enter the application name as shown in Apps & features.".into())
+            }
             Cond::Process { name, .. } if empty(name) => out.push("Enter a process name, e.g. excel.".into()),
             Cond::Expression { code } if empty(code) => out.push("Enter a PowerShell expression.".into()),
             _ => {}
@@ -536,7 +558,11 @@ impl Group {
             GroupMode::All => parts.iter().map(wrap).collect::<Vec<_>>().join(" -and "),
             GroupMode::Any => parts.iter().map(wrap).collect::<Vec<_>>().join(" -or "),
             GroupMode::None => {
-                let inner = if parts.len() == 1 { parts[0].clone() } else { parts.iter().map(wrap).collect::<Vec<_>>().join(" -or ") };
+                let inner = if parts.len() == 1 {
+                    parts[0].clone()
+                } else {
+                    parts.iter().map(wrap).collect::<Vec<_>>().join(" -or ")
+                };
                 format!("-not ({inner})")
             }
         }
@@ -840,7 +866,13 @@ fn parse_positive(s: &str) -> Option<Cond> {
     let t: Vec<&str> = t.iter().map(|x| x.as_str()).collect();
     match t.as_slice() {
         [cmd, lp, path, pt, kind] if eq(cmd, "Test-Path") && eq(lp, "-LiteralPath") && eq(pt, "-PathType") => {
-            let folder = if eq(kind, "Leaf") { false } else if eq(kind, "Container") { true } else { return None };
+            let folder = if eq(kind, "Leaf") {
+                false
+            } else if eq(kind, "Container") {
+                true
+            } else {
+                return None;
+            };
             Some(Cond::File { path: unquote(path)?, folder, exists: true })
         }
         [cmd, lp, path] if eq(cmd, "Test-Path") && (eq(lp, "-LiteralPath") || eq(lp, "-Path")) => {
@@ -856,7 +888,9 @@ fn parse_positive(s: &str) -> Option<Cond> {
             (unquote(exact)?.eq_ignore_ascii_case("Exact")).then_some(())?;
             Some(Cond::App { name: unquote(name)?, exact: true, installed: true })
         }
-        [cmd, n, name, ea, sc] if eq(cmd, "Get-Process") && eq(n, "-Name") && eq(ea, "-ErrorAction") && eq(sc, "SilentlyContinue") => {
+        [cmd, n, name, ea, sc]
+            if eq(cmd, "Get-Process") && eq(n, "-Name") && eq(ea, "-ErrorAction") && eq(sc, "SilentlyContinue") =>
+        {
             Some(Cond::Process { name: unquote(name)?, running: true })
         }
         [lhs, op, rhs] if eq(lhs, "[version]$envOSVersion") => {
@@ -878,7 +912,11 @@ fn parse_get_item_property(inner: &str) -> Option<(String, String)> {
     let t: Vec<&str> = t.iter().map(|x| x.as_str()).collect();
     match t.as_slice() {
         [cmd, lp, key, n, name, ea, sc]
-            if eq(cmd, "Get-ItemProperty") && eq(lp, "-LiteralPath") && eq(n, "-Name") && eq(ea, "-ErrorAction") && eq(sc, "SilentlyContinue") =>
+            if eq(cmd, "Get-ItemProperty")
+                && eq(lp, "-LiteralPath")
+                && eq(n, "-Name")
+                && eq(ea, "-ErrorAction")
+                && eq(sc, "SilentlyContinue") =>
         {
             Some((unquote(key)?, unquote(name)?))
         }
@@ -907,7 +945,13 @@ fn parse_registry_value(s: &str) -> Option<Cond> {
         if let [prop, op, value] = t.as_slice() {
             let prop = unquote(prop).unwrap_or_else(|| prop.clone());
             if prop.eq_ignore_ascii_case(&name) {
-                return Some(Cond::RegistryValue { key, name, op: Some(Op::parse(op)?), data: value_from_ps(value), exists: true });
+                return Some(Cond::RegistryValue {
+                    key,
+                    name,
+                    op: Some(Op::parse(op)?),
+                    data: value_from_ps(value),
+                    exists: true,
+                });
             }
         }
     }
@@ -952,7 +996,9 @@ fn parse_node(s: &str) -> Node {
     // -not ( a -or b )  →  "none of"
     if s.len() > 5 && s[..5].eq_ignore_ascii_case("-not ") && is_wrapped(s[5..].trim()) {
         match parse_node(s[5..].trim()) {
-            Node::Group(g) if g.mode == GroupMode::Any => return Node::Group(Group { mode: GroupMode::None, children: g.children }),
+            Node::Group(g) if g.mode == GroupMode::Any => {
+                return Node::Group(Group { mode: GroupMode::None, children: g.children })
+            }
             Node::Group(g) if g.mode == GroupMode::All => {}
             other @ Node::Group(_) => return Node::Group(Group { mode: GroupMode::None, children: vec![other] }),
             Node::Leaf(Cond::Expression { .. }) => {}
@@ -1082,7 +1128,10 @@ mod tests {
     fn hand_written_conditions() {
         // The demo project's condition
         let g = parse("$existing -ne $null");
-        assert_eq!(g.children, vec![Node::Leaf(Cond::Variable { name: "$existing".into(), op: Op::Ne, value: "$null".into() })]);
+        assert_eq!(
+            g.children,
+            vec![Node::Leaf(Cond::Variable { name: "$existing".into(), op: Op::Ne, value: "$null".into() })]
+        );
         // Mixed -and / -or is kept as an expression, unchanged
         let s = "$a -eq 1 -and $b -eq 2 -or $c";
         assert_eq!(parse(s).to_ps(), s);
@@ -1092,7 +1141,10 @@ mod tests {
         // Common hand-written forms
         assert!(matches!(parse("$Is64Bit").children[0], Node::Leaf(Cond::System { is: true, .. })));
         assert!(matches!(parse("-not $Is64Bit").children[0], Node::Leaf(Cond::System { is: false, .. })));
-        assert!(matches!(parse("Test-Path -Path 'HKLM:\\SOFTWARE\\X'").children[0], Node::Leaf(Cond::RegistryKey { .. })));
+        assert!(matches!(
+            parse("Test-Path -Path 'HKLM:\\SOFTWARE\\X'").children[0],
+            Node::Leaf(Cond::RegistryKey { .. })
+        ));
         let g = parse("($envOSArchitecture -eq 'X64') -and (Get-ADTApplication -Name '7-Zip')");
         assert_eq!(g.mode, GroupMode::All);
         assert_eq!(g.children.len(), 2);

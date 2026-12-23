@@ -166,7 +166,10 @@ mod tests {
     /// was produced by the PureBasic generator — our output must match it.
     #[test]
     fn matches_original_generator_on_demo_project() {
-        let Some(root) = repo() else { eprintln!("DE_REPO not set, skipping"); return };
+        let Some(root) = repo() else {
+            eprintln!("DE_REPO not set, skipping");
+            return;
+        };
         let paths = AppPaths::with_root(&root);
         let catalog = Catalog::load(&paths.psadt_database()).unwrap();
         let tmp = std::env::temp_dir().join("de-test-demo");
@@ -220,8 +223,13 @@ mod tests {
             ],
             ..Default::default()
         };
-        let b = Action { id: 2, command: CUSTOM_SCRIPT.into(), description: "Hi".into(),
-            values: vec![("Script".into(), "Write-Host 1\nWrite-Host 2".into())], ..Default::default() };
+        let b = Action {
+            id: 2,
+            command: CUSTOM_SCRIPT.into(),
+            description: "Hi".into(),
+            values: vec![("Script".into(), "Write-Host 1\nWrite-Host 2".into())],
+            ..Default::default()
+        };
         let c = Action { id: 3, command: "Close-ADTInstallationProgress".into(), ..Default::default() };
         let s = build_script(&[a, b, c], &catalog);
         assert_eq!(

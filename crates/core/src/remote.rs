@@ -91,7 +91,8 @@ impl Default for RemoteOptions {
 /// Split and check the computer list.
 pub fn computer_list(text: &str) -> Result<Vec<String>> {
     let mut out: Vec<String> = Vec::new();
-    for name in text.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).map(str::trim).filter(|s| !s.is_empty()) {
+    for name in text.split(|c: char| c == ',' || c == ';' || c.is_whitespace()).map(str::trim).filter(|s| !s.is_empty())
+    {
         let ok = name.len() <= 253
             && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.' || c == '_')
             && !name.starts_with('-')
@@ -120,7 +121,9 @@ pub fn check_remote_dir(dir: &str) -> Result<String> {
         && !d.contains("..")
         && !d.chars().any(|c| matches!(c, '"' | '*' | '?' | '<' | '>' | '|' | '$' | '`') || c.is_control());
     if !ok {
-        bail!("The remote folder must be a local folder on the target, e.g. C:\\ProgramData\\DeploymentEditor\\Remote.");
+        bail!(
+            "The remote folder must be a local folder on the target, e.g. C:\\ProgramData\\DeploymentEditor\\Remote."
+        );
     }
     if d.matches('\\').count() < 2 {
         bail!("Use a sub folder (e.g. C:\\ProgramData\\DeploymentEditor\\Remote) — the folder is deleted after the deployment.");
@@ -490,7 +493,13 @@ pub struct Prepared {
 }
 
 /// Zip the package and write both scripts into a fresh temp folder.
-pub fn prepare(project_folder: &Path, title: &str, opts: &RemoteOptions, work_root: &Path, logs_root: &Path) -> Result<Prepared> {
+pub fn prepare(
+    project_folder: &Path,
+    title: &str,
+    opts: &RemoteOptions,
+    work_root: &Path,
+    logs_root: &Path,
+) -> Result<Prepared> {
     let computers = computer_list(&opts.computers)?;
     let mut opts = opts.clone();
     opts.remote_dir = check_remote_dir(&opts.remote_dir)?;
@@ -499,7 +508,8 @@ pub fn prepare(project_folder: &Path, title: &str, opts: &RemoteOptions, work_ro
     }
     let dt = opts.deployment.unwrap_or(DeploymentType::Installation);
     let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
-    let key = safe_name(project_folder.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().as_str());
+    let key =
+        safe_name(project_folder.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().as_str());
     cleanup_old(work_root);
     let work = work_root.join(format!("{key}-{stamp}"));
     std::fs::create_dir_all(&work).with_context(|| format!("Creating {}", work.display()))?;
@@ -558,7 +568,13 @@ fn cleanup_old(work_root: &Path) {
     let Ok(entries) = std::fs::read_dir(work_root) else { return };
     let day = std::time::Duration::from_secs(24 * 3600);
     for e in entries.flatten() {
-        let old = e.metadata().and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok()).map(|age| age > day).unwrap_or(false);
+        let old = e
+            .metadata()
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .map(|age| age > day)
+            .unwrap_or(false);
         if old && e.path().is_dir() {
             let _ = std::fs::remove_dir_all(e.path());
         }
@@ -580,7 +596,10 @@ mod tests {
 
     #[test]
     fn computer_names() {
-        assert_eq!(computer_list("PC01, pc02\nPC-03.contoso.local;pc01").unwrap(), vec!["PC01", "pc02", "PC-03.contoso.local"]);
+        assert_eq!(
+            computer_list("PC01, pc02\nPC-03.contoso.local;pc01").unwrap(),
+            vec!["PC01", "pc02", "PC-03.contoso.local"]
+        );
         assert!(computer_list("").is_err());
         assert!(computer_list("PC01; rm -rf").is_err());
         assert!(computer_list("PC'01").is_err());
@@ -593,7 +612,10 @@ mod tests {
             check_remote_dir("C:\\ProgramData\\DeploymentEditor\\Remote\\").unwrap(),
             "C:\\ProgramData\\DeploymentEditor\\Remote"
         );
-        assert_eq!(check_remote_dir("C:\\Windows\\Temp\\DeploymentEditor\\").unwrap(), "C:\\Windows\\Temp\\DeploymentEditor");
+        assert_eq!(
+            check_remote_dir("C:\\Windows\\Temp\\DeploymentEditor\\").unwrap(),
+            "C:\\Windows\\Temp\\DeploymentEditor"
+        );
         assert!(check_remote_dir("C:\\").is_err());
         assert!(check_remote_dir("C:\\Temp").is_err());
         assert!(check_remote_dir("\\\\server\\share\\x").is_err());
@@ -664,7 +686,14 @@ mod tests {
         assert!(names.contains(&"Invoke-AppDeployToolkit.exe".to_string()));
         assert!(names.contains(&"Files/setup.msi".to_string()));
         assert!(!names.iter().any(|n| n.ends_with(".db")));
-        assert!(prepare(&project, "x", &RemoteOptions { computers: "bad name!".into(), ..Default::default() }, &dir, &dir).is_err());
+        assert!(prepare(
+            &project,
+            "x",
+            &RemoteOptions { computers: "bad name!".into(), ..Default::default() },
+            &dir,
+            &dir
+        )
+        .is_err());
         if let Ok(out) = std::env::var("DE_REMOTE_OUT") {
             let out = std::path::Path::new(&out);
             std::fs::create_dir_all(out).unwrap();

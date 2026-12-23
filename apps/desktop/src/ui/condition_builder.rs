@@ -6,7 +6,8 @@ use egui_phosphor::regular as icon;
 
 use crate::app::DeploymentEditorApp;
 use crate::condition::{
-    self, Cond, CondKind, Group, GroupMode, Node, Op, SystemFlag, DEPLOY_MODES, KNOWN_VARIABLES, PATH_VARIABLES, WINDOWS_VERSIONS,
+    self, Cond, CondKind, Group, GroupMode, Node, Op, SystemFlag, DEPLOY_MODES, KNOWN_VARIABLES, PATH_VARIABLES,
+    WINDOWS_VERSIONS,
 };
 use crate::project::Action;
 use crate::theme::semibold;
@@ -58,7 +59,15 @@ fn group_text(g: &Group, root: bool) -> String {
 }
 
 /// One clickable, full-width row of the tree.
-fn tree_row(ui: &mut egui::Ui, depth: usize, glyph: &str, text: &str, selected: bool, bold: bool, problem: bool) -> egui::Response {
+fn tree_row(
+    ui: &mut egui::Ui,
+    depth: usize,
+    glyph: &str,
+    text: &str,
+    selected: bool,
+    bold: bool,
+    problem: bool,
+) -> egui::Response {
     let p = crate::widgets::palette(ui);
     let w = ui.available_width();
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(w, 24.0), Sense::click());
@@ -80,11 +89,24 @@ fn tree_row(ui: &mut egui::Ui, depth: usize, glyph: &str, text: &str, selected: 
             Stroke::new(1.0, p.border_strong),
         );
     }
-    let icon_col = if problem { p.warning } else if selected { p.accent_text } else { p.accent };
-    ui.painter().text(egui::pos2(x, rect.center().y), egui::Align2::LEFT_CENTER, glyph, crate::theme::icon_font(14.0), icon_col);
+    let icon_col = if problem {
+        p.warning
+    } else if selected {
+        p.accent_text
+    } else {
+        p.accent
+    };
+    ui.painter().text(
+        egui::pos2(x, rect.center().y),
+        egui::Align2::LEFT_CENTER,
+        glyph,
+        crate::theme::icon_font(14.0),
+        icon_col,
+    );
     let font = if bold { semibold(12.5) } else { FontId::proportional(12.5) };
     let max_w = (rect.right() - (x + 20.0) - 6.0).max(20.0);
-    let mut job = egui::text::LayoutJob::simple_singleline(text.to_string(), font, if selected { p.accent_text } else { p.text });
+    let mut job =
+        egui::text::LayoutJob::simple_singleline(text.to_string(), font, if selected { p.accent_text } else { p.text });
     job.wrap = egui::text::TextWrapping::truncate_at_width(max_w);
     let galley = ui.painter().layout_job(job);
     ui.painter().galley(egui::pos2(x + 20.0, rect.center().y - galley.size().y / 2.0), galley, p.text);
@@ -92,7 +114,8 @@ fn tree_row(ui: &mut egui::Ui, depth: usize, glyph: &str, text: &str, selected: 
 }
 
 fn text_field(ui: &mut egui::Ui, value: &mut String, hint: &str, mono: bool, width: f32) -> bool {
-    let mut te = egui::TextEdit::singleline(value).hint_text(hint).desired_width(width).margin(egui::Margin::symmetric(7, 5));
+    let mut te =
+        egui::TextEdit::singleline(value).hint_text(hint).desired_width(width).margin(egui::Margin::symmetric(7, 5));
     if mono {
         te = te.font(egui::TextStyle::Monospace);
     }
@@ -100,7 +123,13 @@ fn text_field(ui: &mut egui::Ui, value: &mut String, hint: &str, mono: bool, wid
 }
 
 /// Text field with a ▾ menu of suggestions to insert (append) or set.
-fn field_with_menu(ui: &mut egui::Ui, value: &mut String, hint: &str, items: &[(String, String)], append: bool) -> bool {
+fn field_with_menu(
+    ui: &mut egui::Ui,
+    value: &mut String,
+    hint: &str,
+    items: &[(String, String)],
+    append: bool,
+) -> bool {
     let mut changed = false;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 4.0;
@@ -109,11 +138,16 @@ fn field_with_menu(ui: &mut egui::Ui, value: &mut String, hint: &str, items: &[(
             ui.set_min_width(300.0);
             egui::ScrollArea::vertical().max_height(320.0).show(ui, |ui| {
                 for (v, desc) in items {
-                    let r = ui.add(egui::Button::new(egui::RichText::new(v).monospace()).frame(false)).on_hover_text(desc);
+                    let r =
+                        ui.add(egui::Button::new(egui::RichText::new(v).monospace()).frame(false)).on_hover_text(desc);
                     if r.clicked() {
                         if append {
                             let base = value.trim_end_matches('\\').to_string();
-                            *value = if base.is_empty() { format!("{v}\\") } else { format!("{v}\\{}", base.trim_start_matches('\\')) };
+                            *value = if base.is_empty() {
+                                format!("{v}\\")
+                            } else {
+                                format!("{v}\\{}", base.trim_start_matches('\\'))
+                            };
                         } else {
                             *value = v.clone();
                         }
@@ -167,7 +201,12 @@ impl DeploymentEditorApp {
         let mut edited = false;
         let header = ui.horizontal(|ui| {
             let caret = if self.cond_ui.open { icon::CARET_DOWN } else { icon::CARET_RIGHT };
-            ui.add(egui::Button::new(it(format!("{caret}  {}  Condition builder", icon::TREE_VIEW)).size(12.5).color(p.accent_text)).frame(false))
+            ui.add(
+                egui::Button::new(
+                    it(format!("{caret}  {}  Condition builder", icon::TREE_VIEW)).size(12.5).color(p.accent_text),
+                )
+                .frame(false),
+            )
         });
         if header.inner.clicked() {
             self.cond_ui.open = !self.cond_ui.open;
@@ -186,32 +225,47 @@ impl DeploymentEditorApp {
                 // Toolbar --------------------------------------------------
                 ui.horizontal_wrapped(|ui| {
                     ui.spacing_mut().item_spacing.x = 2.0;
-                    ui.menu_button(it(format!("{}  Condition {}", icon::PLUS_CIRCLE, icon::CARET_DOWN)).size(12.5), |ui| {
-                        ui.set_min_width(220.0);
-                        for k in CondKind::ALL {
-                            if ui.add(egui::Button::new(it(format!("{}  {}", kind_icon(k), k.label())).size(13.0)).frame(false)).clicked() {
-                                let sel = self.cond_ui.selected.clone();
-                                self.cond_ui.selected = self.cond_ui.root.insert(&sel, Node::Leaf(k.new_cond()));
-                                edited = true;
-                                ui.close();
+                    ui.menu_button(
+                        it(format!("{}  Condition {}", icon::PLUS_CIRCLE, icon::CARET_DOWN)).size(12.5),
+                        |ui| {
+                            ui.set_min_width(220.0);
+                            for k in CondKind::ALL {
+                                if ui
+                                    .add(
+                                        egui::Button::new(it(format!("{}  {}", kind_icon(k), k.label())).size(13.0))
+                                            .frame(false),
+                                    )
+                                    .clicked()
+                                {
+                                    let sel = self.cond_ui.selected.clone();
+                                    self.cond_ui.selected = self.cond_ui.root.insert(&sel, Node::Leaf(k.new_cond()));
+                                    edited = true;
+                                    ui.close();
+                                }
                             }
-                        }
-                    });
-                    ui.menu_button(it(format!("{}  Group {}", icon::BRACKETS_CURLY, icon::CARET_DOWN)).size(12.5), |ui| {
-                        ui.set_min_width(220.0);
-                        for (mode, text) in [
-                            (GroupMode::All, "All conditions are true"),
-                            (GroupMode::Any, "Any condition is true"),
-                            (GroupMode::None, "None of the conditions are true"),
-                        ] {
-                            if ui.add(egui::Button::new(text).frame(false)).clicked() {
-                                let sel = self.cond_ui.selected.clone();
-                                self.cond_ui.selected = self.cond_ui.root.insert(&sel, Node::Group(Group { mode, children: Vec::new() }));
-                                edited = true;
-                                ui.close();
+                        },
+                    );
+                    ui.menu_button(
+                        it(format!("{}  Group {}", icon::BRACKETS_CURLY, icon::CARET_DOWN)).size(12.5),
+                        |ui| {
+                            ui.set_min_width(220.0);
+                            for (mode, text) in [
+                                (GroupMode::All, "All conditions are true"),
+                                (GroupMode::Any, "Any condition is true"),
+                                (GroupMode::None, "None of the conditions are true"),
+                            ] {
+                                if ui.add(egui::Button::new(text).frame(false)).clicked() {
+                                    let sel = self.cond_ui.selected.clone();
+                                    self.cond_ui.selected = self
+                                        .cond_ui
+                                        .root
+                                        .insert(&sel, Node::Group(Group { mode, children: Vec::new() }));
+                                    edited = true;
+                                    ui.close();
+                                }
                             }
-                        }
-                    });
+                        },
+                    );
                     let has_sel = !self.cond_ui.selected.is_empty();
                     ui.add_enabled_ui(has_sel, |ui| {
                         if icon_button(ui, icon::ARROW_UP, "Move up").clicked() {
@@ -258,7 +312,12 @@ impl DeploymentEditorApp {
                             ui.add_space(2.0);
                             ui.horizontal(|ui| {
                                 ui.add_space(26.0);
-                                ui.label(egui::RichText::new("No conditions — the step always runs.").size(12.0).color(p.text_faint).italics());
+                                ui.label(
+                                    egui::RichText::new("No conditions — the step always runs.")
+                                        .size(12.0)
+                                        .color(p.text_faint)
+                                        .italics(),
+                                );
                             });
                             ui.add_space(2.0);
                         }
@@ -303,7 +362,13 @@ impl DeploymentEditorApp {
     }
 }
 
-fn draw_children(ui: &mut egui::Ui, g: &Group, path: &mut Vec<usize>, selected: &[usize], clicked: &mut Option<Vec<usize>>) {
+fn draw_children(
+    ui: &mut egui::Ui,
+    g: &Group,
+    path: &mut Vec<usize>,
+    selected: &[usize],
+    clicked: &mut Option<Vec<usize>>,
+) {
     for (i, child) in g.children.iter().enumerate() {
         path.push(i);
         let depth = path.len();
@@ -318,7 +383,17 @@ fn draw_children(ui: &mut egui::Ui, g: &Group, path: &mut Vec<usize>, selected: 
                 }
             }
             Node::Group(sub) => {
-                if tree_row(ui, depth, icon::BRACKETS_CURLY, &group_text(sub, false), is_sel, true, sub.children.is_empty()).clicked() {
+                if tree_row(
+                    ui,
+                    depth,
+                    icon::BRACKETS_CURLY,
+                    &group_text(sub, false),
+                    is_sel,
+                    true,
+                    sub.children.is_empty(),
+                )
+                .clicked()
+                {
                     *clicked = Some(path.clone());
                 }
                 draw_children(ui, sub, path, selected, clicked);
@@ -335,7 +410,11 @@ fn group_editor(ui: &mut egui::Ui, g: &mut Group, id: &str) -> bool {
     let changed = segmented(
         ui,
         &mut mode,
-        &[(GroupMode::All, "All are true".into()), (GroupMode::Any, "Any is true".into()), (GroupMode::None, "None is true".into())],
+        &[
+            (GroupMode::All, "All are true".into()),
+            (GroupMode::Any, "Any is true".into()),
+            (GroupMode::None, "None is true".into()),
+        ],
     );
     g.mode = mode;
     if g.children.is_empty() {
@@ -375,37 +454,46 @@ fn leaf_editor(ui: &mut egui::Ui, c: &mut Cond, id: &str, vars: &[(String, Strin
         Cond::System { flag, is } => {
             small_label(ui, "Condition");
             let current = if *is { flag.texts().0 } else { flag.texts().1 };
-            egui::ComboBox::from_id_salt(format!("{id}-sys")).selected_text(current).width(ui.available_width()).show_ui(ui, |ui| {
-                for f in SystemFlag::ALL {
-                    for b in [true, false] {
-                        let t = if b { f.texts().0 } else { f.texts().1 };
-                        if ui.selectable_label(*flag == f && *is == b, t).clicked() {
-                            *flag = f;
-                            *is = b;
-                            changed = true;
+            egui::ComboBox::from_id_salt(format!("{id}-sys"))
+                .selected_text(current)
+                .width(ui.available_width())
+                .show_ui(ui, |ui| {
+                    for f in SystemFlag::ALL {
+                        for b in [true, false] {
+                            let t = if b { f.texts().0 } else { f.texts().1 };
+                            if ui.selectable_label(*flag == f && *is == b, t).clicked() {
+                                *flag = f;
+                                *is = b;
+                                changed = true;
+                            }
                         }
                     }
-                }
-            });
-            ui.label(egui::RichText::new(format!("Uses the PSADT variable {}", flag.var())).size(11.0).color(p.text_faint));
+                });
+            ui.label(
+                egui::RichText::new(format!("Uses the PSADT variable {}", flag.var())).size(11.0).color(p.text_faint),
+            );
         }
         Cond::OsVersion { op, version } => {
             small_label(ui, "Windows version is");
             changed |= op_combo(ui, &format!("{id}-op"), op, &Op::ORDER);
-            let items: Vec<(String, String)> = WINDOWS_VERSIONS.iter().map(|(v, n)| (v.to_string(), n.to_string())).collect();
+            let items: Vec<(String, String)> =
+                WINDOWS_VERSIONS.iter().map(|(v, n)| (v.to_string(), n.to_string())).collect();
             changed |= field_with_menu(ui, version, "10.0.22631", &items, false);
         }
         Cond::DeployMode { mode, is } => {
             small_label(ui, "Deploy mode");
             changed |= segmented(ui, is, &[(true, "is".into()), (false, "is not".into())]);
-            egui::ComboBox::from_id_salt(format!("{id}-dm")).selected_text(mode.as_str()).width(ui.available_width()).show_ui(ui, |ui| {
-                for m in DEPLOY_MODES {
-                    if ui.selectable_label(mode == m, m).clicked() {
-                        *mode = m.to_string();
-                        changed = true;
+            egui::ComboBox::from_id_salt(format!("{id}-dm"))
+                .selected_text(mode.as_str())
+                .width(ui.available_width())
+                .show_ui(ui, |ui| {
+                    for m in DEPLOY_MODES {
+                        if ui.selectable_label(mode == m, m).clicked() {
+                            *mode = m.to_string();
+                            changed = true;
+                        }
                     }
-                }
-            });
+                });
         }
         Cond::File { path, folder, exists } => {
             changed |= segmented(ui, folder, &[(false, "File".into()), (true, "Folder".into())]);
@@ -429,25 +517,28 @@ fn leaf_editor(ui: &mut egui::Ui, c: &mut Cond, id: &str, vars: &[(String, Strin
                 None => "does not exist".to_string(),
                 Some(o) => o.label().to_string(),
             };
-            egui::ComboBox::from_id_salt(format!("{id}-rv")).selected_text(current).width(ui.available_width()).show_ui(ui, |ui| {
-                if ui.selectable_label(op.is_none() && *exists, "exists").clicked() {
-                    *op = None;
-                    *exists = true;
-                    changed = true;
-                }
-                if ui.selectable_label(op.is_none() && !*exists, "does not exist").clicked() {
-                    *op = None;
-                    *exists = false;
-                    changed = true;
-                }
-                for o in Op::ALL {
-                    if ui.selectable_label(*op == Some(o), o.label()).clicked() {
-                        *op = Some(o);
+            egui::ComboBox::from_id_salt(format!("{id}-rv"))
+                .selected_text(current)
+                .width(ui.available_width())
+                .show_ui(ui, |ui| {
+                    if ui.selectable_label(op.is_none() && *exists, "exists").clicked() {
+                        *op = None;
                         *exists = true;
                         changed = true;
                     }
-                }
-            });
+                    if ui.selectable_label(op.is_none() && !*exists, "does not exist").clicked() {
+                        *op = None;
+                        *exists = false;
+                        changed = true;
+                    }
+                    for o in Op::ALL {
+                        if ui.selectable_label(*op == Some(o), o.label()).clicked() {
+                            *op = Some(o);
+                            *exists = true;
+                            changed = true;
+                        }
+                    }
+                });
             if op.is_some() {
                 small_label(ui, "Data");
                 changed |= text_field(ui, data, "1.2.3", true, f32::INFINITY);
@@ -467,7 +558,12 @@ fn leaf_editor(ui: &mut egui::Ui, c: &mut Cond, id: &str, vars: &[(String, Strin
         Cond::Expression { code } => {
             small_label(ui, "PowerShell expression (true = run the step)");
             changed |= ui
-                .add(egui::TextEdit::multiline(code).font(egui::TextStyle::Monospace).desired_rows(3).desired_width(f32::INFINITY))
+                .add(
+                    egui::TextEdit::multiline(code)
+                        .font(egui::TextStyle::Monospace)
+                        .desired_rows(3)
+                        .desired_width(f32::INFINITY),
+                )
                 .changed();
         }
     }

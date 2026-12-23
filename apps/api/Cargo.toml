@@ -29,6 +29,8 @@ tower-http = { version = "0.7.1", features = ["trace", "request-id", "timeout", 
 tower_governor = "0.8.0"
 tracing = "0.1.45"
 tracing-subscriber = { version = "0.3.24", features = ["json", "env-filter"] }
-ts-rs = { version = "11", features = ["uuid-impl", "serde-json-impl"] }
+ts-rs = { version = "11", features = ["uuid-impl", "serde-json-impl", "no-serde-warnings"] }
 uuid = { version = "1.30.0", features = ["v4", "serde"] }
 futures-util = "0.3.34"
+zip.workspace = true
+tokio-util = { version = "0.7.20", features = ["io"] }

@@ -3,15 +3,17 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
 mod app;
-mod intune;
-mod winget;
 mod highlight;
+mod intune;
 mod system;
 mod theme;
 mod ui;
 mod widgets;
+mod winget;
 
-use de_core::{catalog, condition, detection, generator, intunewin, logs, paths, plugins, project, remote, report, validate};
+use de_core::{
+    catalog, condition, detection, generator, intunewin, logs, paths, plugins, project, remote, report, validate,
+};
 use eframe::egui;
 
 fn load_icon() -> Option<egui::IconData> {
@@ -83,7 +85,11 @@ fn adapter_score(info: &eframe::wgpu::AdapterInfo) -> i32 {
     let software = ["llvmpipe", "softpipe", "basic render", "swiftshader", "gdi generic", "lavapipe"]
         .iter()
         .any(|s| name.contains(s));
-    if software { api } else { device + api }
+    if software {
+        api
+    } else {
+        device + api
+    }
 }
 
 fn wgpu_options() -> eframe::egui_wgpu::WgpuConfiguration {
@@ -131,11 +137,7 @@ fn run(backend: Backend) -> Result<(), String> {
     eprintln!("Deployment Editor: starting with the {} renderer", backend.name());
     // Some driver problems panic instead of returning an error.
     let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        eframe::run_native(
-            "DeploymentEditor",
-            options,
-            Box::new(|cc| Ok(Box::new(app::DeploymentEditorApp::new(cc)))),
-        )
+        eframe::run_native("DeploymentEditor", options, Box::new(|cc| Ok(Box::new(app::DeploymentEditorApp::new(cc)))))
     }));
     match res {
         Ok(Ok(())) => Ok(()),

@@ -7,7 +7,7 @@ use egui_phosphor::regular as icon;
 use crate::app::{Cmd, DeploymentEditorApp, Dialog, NewKind, ToastKind};
 use crate::logs::Severity;
 use crate::theme::semibold;
-use crate::widgets::{it, field_label, muted, primary_button, secondary_button};
+use crate::widgets::{field_label, it, muted, primary_button, secondary_button};
 
 enum After {
     Keep,
@@ -742,7 +742,11 @@ impl DeploymentEditorApp {
         if resp.should_close() && matches!(after, After::Keep) {
             // Escape / click outside closes simple dialogs, but not forms with input.
             let escape = !resp.backdrop_response.clicked();
-            if !matches!(dialog, Dialog::NewProject(_) | Dialog::ProjectSettings(_) | Dialog::WinGet(_) | Dialog::Detection(_)) || escape {
+            if !matches!(
+                dialog,
+                Dialog::NewProject(_) | Dialog::ProjectSettings(_) | Dialog::WinGet(_) | Dialog::Detection(_)
+            ) || escape
+            {
                 after = After::Close;
             }
         }
@@ -823,7 +827,8 @@ impl DeploymentEditorApp {
                     .inner_margin(egui::Margin::same(10))
                     .show(ui, |ui| {
                         egui::ScrollArea::both().auto_shrink([false, false]).show(ui, |ui| {
-                            let job = crate::highlight::highlight_powershell(&preview.text, FontId::monospace(12.5), p.dark);
+                            let job =
+                                crate::highlight::highlight_powershell(&preview.text, FontId::monospace(12.5), p.dark);
                             let galley = ui.fonts_mut(|f| f.layout_job(job));
                             ui.add(egui::Label::new(galley).selectable(true));
                         });
@@ -869,7 +874,11 @@ impl DeploymentEditorApp {
                         lv.selected = None;
                     }
                     ui.add_space(10.0);
-                    ui.add(egui::TextEdit::singleline(&mut lv.filter).hint_text(it(format!("{}  Filter messages", icon::FUNNEL))).desired_width(240.0));
+                    ui.add(
+                        egui::TextEdit::singleline(&mut lv.filter)
+                            .hint_text(it(format!("{}  Filter messages", icon::FUNNEL)))
+                            .desired_width(240.0),
+                    );
                     ui.toggle_value(&mut lv.show_info, "Info");
                     ui.toggle_value(&mut lv.show_warning, egui::RichText::new("Warning").color(p.warning));
                     ui.toggle_value(&mut lv.show_error, egui::RichText::new("Error").color(p.danger));
@@ -877,7 +886,12 @@ impl DeploymentEditorApp {
                 if !lv.logs.files.is_empty() {
                     ui.horizontal_wrapped(|ui| {
                         for f in &lv.logs.files {
-                            crate::widgets::chip(ui, &f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(), p.text_muted, p.hover);
+                            crate::widgets::chip(
+                                ui,
+                                &f.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default(),
+                                p.text_muted,
+                                p.hover,
+                            );
                         }
                     });
                 }
@@ -893,7 +907,9 @@ impl DeploymentEditorApp {
                         Severity::Warning => lv.show_warning,
                         Severity::Error => lv.show_error,
                     })
-                    .filter(|(_, e)| q.is_empty() || e.message.to_lowercase().contains(&q) || e.component.to_lowercase().contains(&q))
+                    .filter(|(_, e)| {
+                        q.is_empty() || e.message.to_lowercase().contains(&q) || e.component.to_lowercase().contains(&q)
+                    })
                     .map(|(i, _)| i)
                     .collect();
                 if lv.logs.files.is_empty() {
@@ -906,49 +922,86 @@ impl DeploymentEditorApp {
                 }
                 let detail_h = if lv.selected.is_some() { 110.0 } else { 0.0 };
                 let avail = ui.available_height() - detail_h;
-                egui::ScrollArea::vertical().max_height(avail).auto_shrink([false, false]).show_rows(ui, 22.0, rows.len(), |ui, range| {
-                    for &i in &rows[range] {
-                        let e = &lv.logs.entries[i];
-                        let (col, ic) = match e.severity {
-                            Severity::Info => (p.text, icon::INFO),
-                            Severity::Warning => (p.warning, icon::WARNING),
-                            Severity::Error => (p.danger, icon::X_CIRCLE),
-                        };
-                        let sel = lv.selected == Some(i);
-                        let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), egui::Sense::click());
-                        let bg = if sel {
-                            p.accent_soft
-                        } else if e.severity == Severity::Error {
-                            p.danger.gamma_multiply(0.09)
-                        } else if e.severity == Severity::Warning {
-                            p.warning.gamma_multiply(0.09)
-                        } else if resp.hovered() {
-                            p.hover
-                        } else {
-                            egui::Color32::TRANSPARENT
-                        };
-                        ui.painter().rect_filled(rect, CornerRadius::same(3), bg);
-                        let y = rect.center().y;
-                        let f = FontId::proportional(12.5);
-                        ui.painter().text(egui::pos2(rect.left() + 10.0, y), egui::Align2::CENTER_CENTER, ic, crate::theme::icon_font(13.0), col);
-                        ui.painter().text(egui::pos2(rect.left() + 24.0, y), egui::Align2::LEFT_CENTER, format!("{} {}", e.date, e.time), FontId::monospace(11.5), p.text_muted);
-                        ui.painter().text(egui::pos2(rect.left() + 210.0, y), egui::Align2::LEFT_CENTER, &e.component, f.clone(), p.text_muted);
-                        let first = e.message.lines().next().unwrap_or("");
-                        let galley = ui.painter().layout(first.to_string(), f, col, (rect.width() - 360.0).max(50.0));
-                        let clip = ui.painter().with_clip_rect(rect);
-                        clip.galley(egui::pos2(rect.left() + 350.0, y - 8.0), galley, col);
-                        if resp.clicked() {
-                            lv.selected = Some(i);
+                egui::ScrollArea::vertical().max_height(avail).auto_shrink([false, false]).show_rows(
+                    ui,
+                    22.0,
+                    rows.len(),
+                    |ui, range| {
+                        for &i in &rows[range] {
+                            let e = &lv.logs.entries[i];
+                            let (col, ic) = match e.severity {
+                                Severity::Info => (p.text, icon::INFO),
+                                Severity::Warning => (p.warning, icon::WARNING),
+                                Severity::Error => (p.danger, icon::X_CIRCLE),
+                            };
+                            let sel = lv.selected == Some(i);
+                            let (rect, resp) =
+                                ui.allocate_exact_size(Vec2::new(ui.available_width(), 22.0), egui::Sense::click());
+                            let bg = if sel {
+                                p.accent_soft
+                            } else if e.severity == Severity::Error {
+                                p.danger.gamma_multiply(0.09)
+                            } else if e.severity == Severity::Warning {
+                                p.warning.gamma_multiply(0.09)
+                            } else if resp.hovered() {
+                                p.hover
+                            } else {
+                                egui::Color32::TRANSPARENT
+                            };
+                            ui.painter().rect_filled(rect, CornerRadius::same(3), bg);
+                            let y = rect.center().y;
+                            let f = FontId::proportional(12.5);
+                            ui.painter().text(
+                                egui::pos2(rect.left() + 10.0, y),
+                                egui::Align2::CENTER_CENTER,
+                                ic,
+                                crate::theme::icon_font(13.0),
+                                col,
+                            );
+                            ui.painter().text(
+                                egui::pos2(rect.left() + 24.0, y),
+                                egui::Align2::LEFT_CENTER,
+                                format!("{} {}", e.date, e.time),
+                                FontId::monospace(11.5),
+                                p.text_muted,
+                            );
+                            ui.painter().text(
+                                egui::pos2(rect.left() + 210.0, y),
+                                egui::Align2::LEFT_CENTER,
+                                &e.component,
+                                f.clone(),
+                                p.text_muted,
+                            );
+                            let first = e.message.lines().next().unwrap_or("");
+                            let galley =
+                                ui.painter().layout(first.to_string(), f, col, (rect.width() - 360.0).max(50.0));
+                            let clip = ui.painter().with_clip_rect(rect);
+                            clip.galley(egui::pos2(rect.left() + 350.0, y - 8.0), galley, col);
+                            if resp.clicked() {
+                                lv.selected = Some(i);
+                            }
                         }
-                    }
-                });
+                    },
+                );
                 if let Some(i) = lv.selected {
                     if let Some(e) = lv.logs.entries.get(i) {
                         ui.separator();
                         egui::ScrollArea::vertical().id_salt("logdetail").max_height(100.0).show(ui, |ui| {
-                            let file = lv.logs.files.get(e.file).and_then(|f| f.file_name()).map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
-                            ui.label(it(format!("{} {}  ·  {}  ·  {}", e.date, e.time, e.component, file)).size(11.5).color(p.text_muted));
-                            ui.add(egui::Label::new(egui::RichText::new(&e.message).monospace()).wrap().selectable(true));
+                            let file = lv
+                                .logs
+                                .files
+                                .get(e.file)
+                                .and_then(|f| f.file_name())
+                                .map(|n| n.to_string_lossy().to_string())
+                                .unwrap_or_default();
+                            ui.label(
+                                it(format!("{} {}  ·  {}  ·  {}", e.date, e.time, e.component, file))
+                                    .size(11.5)
+                                    .color(p.text_muted),
+                            );
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(&e.message).monospace()).wrap().selectable(true),
+                            );
                         });
                     }
                 }
@@ -972,7 +1025,14 @@ impl DeploymentEditorApp {
 
 /// The user's Documents folder (falls back to the home directory).
 fn dirs_documents() -> std::path::PathBuf {
-    let home = std::env::var_os("USERPROFILE").or_else(|| std::env::var_os("HOME")).map(std::path::PathBuf::from).unwrap_or_default();
+    let home = std::env::var_os("USERPROFILE")
+        .or_else(|| std::env::var_os("HOME"))
+        .map(std::path::PathBuf::from)
+        .unwrap_or_default();
     let docs = home.join("Documents");
-    if docs.is_dir() { docs } else { home }
+    if docs.is_dir() {
+        docs
+    } else {
+        home
+    }
 }

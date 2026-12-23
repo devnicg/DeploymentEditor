@@ -125,12 +125,9 @@ impl Project {
         if !database.is_file() {
             bail!("Project database not found: {}", database.display());
         }
-        let conn = Connection::open(database)
-            .with_context(|| format!("Can't open the database: {}", database.display()))?;
-        let folder = database
-            .parent()
-            .map(Path::to_path_buf)
-            .unwrap_or_else(|| PathBuf::from("."));
+        let conn =
+            Connection::open(database).with_context(|| format!("Can't open the database: {}", database.display()))?;
+        let folder = database.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
         let mut p = Self { folder, database: database.to_path_buf(), conn, settings: BTreeMap::new() };
         p.migrate()?;
         p.reload_settings()?;
@@ -157,12 +154,11 @@ impl Project {
 
     /// Bring older project databases up to the current schema (idempotent).
     fn migrate(&mut self) -> Result<()> {
-        let has_actions: bool = self
-            .conn
-            .query_row("SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Actions'", [], |r| {
-                r.get::<_, i64>(0)
-            })?
-            > 0;
+        let has_actions: bool = self.conn.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Actions'",
+            [],
+            |r| r.get::<_, i64>(0),
+        )? > 0;
         if !has_actions {
             self.conn.execute_batch(
                 "CREATE TABLE IF NOT EXISTS Actions (ID INTEGER NOT NULL UNIQUE, Step INTEGER, Command TEXT, Name TEXT, Disabled INTEGER, Description TEXT, ContinueOnError INTEGER, DeploymentType TEXT, VariableName TEXT, Conditions TEXT, PRIMARY KEY (ID AUTOINCREMENT));
@@ -407,7 +403,10 @@ impl Project {
         )?;
         for (p, v) in &a.values {
             tx.execute("DELETE FROM Actions_Values WHERE Action=?1 AND Parameter=?2", params![a.id, p])?;
-            tx.execute("INSERT INTO Actions_Values (Action, Parameter, Value) VALUES (?1, ?2, ?3)", params![a.id, p, v])?;
+            tx.execute(
+                "INSERT INTO Actions_Values (Action, Parameter, Value) VALUES (?1, ?2, ?3)",
+                params![a.id, p, v],
+            )?;
         }
         tx.commit()?;
         Ok(())
@@ -451,7 +450,10 @@ impl Project {
         )?;
         let new_id = tx.last_insert_rowid();
         for (p, v) in &src.values {
-            tx.execute("INSERT INTO Actions_Values (Action, Parameter, Value) VALUES (?1, ?2, ?3)", params![new_id, p, v])?;
+            tx.execute(
+                "INSERT INTO Actions_Values (Action, Parameter, Value) VALUES (?1, ?2, ?3)",
+                params![new_id, p, v],
+            )?;
         }
         tx.commit()?;
         self.renumber_steps()?;
@@ -493,9 +495,8 @@ impl Project {
     pub fn renumber_steps(&mut self) -> Result<()> {
         for dt in DeploymentType::ALL {
             let ids: Vec<i64> = {
-                let mut stmt = self
-                    .conn
-                    .prepare("SELECT ID FROM Actions WHERE DeploymentType=?1 ORDER BY Step ASC, ID ASC")?;
+                let mut stmt =
+                    self.conn.prepare("SELECT ID FROM Actions WHERE DeploymentType=?1 ORDER BY Step ASC, ID ASC")?;
                 let rows = stmt.query_map(params![dt.as_db()], |r| r.get(0))?;
                 rows.collect::<std::result::Result<_, _>>()?
             };
@@ -520,13 +521,35 @@ impl Project {
 
     /// Capture the complete editable state (actions, values, settings) for undo.
     pub fn snapshot(&self) -> Result<Snapshot> {
-        type ActionRow = (i64, Option<i64>, Option<String>, Option<String>, Option<i64>, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>);
+        type ActionRow = (
+            i64,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+        );
         let actions: Vec<ActionRow> = {
             let mut stmt = self.conn.prepare(
                 "SELECT ID, Step, Command, Name, Disabled, Description, ContinueOnError, DeploymentType, VariableName, Conditions FROM Actions ORDER BY ID",
             )?;
             let rows = stmt.query_map([], |r| {
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?, r.get(8)?, r.get(9)?))
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                    r.get(6)?,
+                    r.get(7)?,
+                    r.get(8)?,
+                    r.get(9)?,
+                ))
             })?;
             rows.collect::<std::result::Result<_, _>>()?
         };
@@ -556,7 +579,10 @@ impl Project {
             )?;
         }
         for v in &snap.values {
-            tx.execute("INSERT INTO Actions_Values (Action, Parameter, Value) VALUES (?1, ?2, ?3)", params![v.0, v.1, v.2])?;
+            tx.execute(
+                "INSERT INTO Actions_Values (Action, Parameter, Value) VALUES (?1, ?2, ?3)",
+                params![v.0, v.1, v.2],
+            )?;
         }
         // Settings: restore values; keep rows (they may carry a File blob), drop ones added later.
         let names: Vec<&str> = snap.settings.iter().map(|(n, _)| n.as_str()).collect();
@@ -584,7 +610,18 @@ impl Project {
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[allow(clippy::type_complexity)]
 pub struct Snapshot {
-    actions: Vec<(i64, Option<i64>, Option<String>, Option<String>, Option<i64>, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>)>,
+    actions: Vec<(
+        i64,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        Option<i64>,
+        Option<String>,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    )>,
     values: Vec<(Option<i64>, Option<String>, Option<String>)>,
     settings: Vec<(String, Option<String>)>,
 }
