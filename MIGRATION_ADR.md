@@ -1,6 +1,6 @@
 # ADR: Deployment Editor, desktop to web
 
-- Status: **Proposed**. No application code is written until this is approved.
+- Status: **Approved** (2026-12-23): D1 = run kit; D2–D5 as recommended.
 - Scope: Phase 0 audit of v3.0.0 (Rust, `eframe`/`egui`).
 - Baseline: `DE_REPO=$PWD cargo test` on Linux: 46 passed, 0 failed, 2 ignored. Tests that need
   `DE_PWSH` returned early, so PowerShell parsing was not exercised. `cargo audit`, `cargo deny` and
