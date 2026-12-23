@@ -73,6 +73,10 @@ jobs:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stoic-gates-l1iqw8')
     needs: [test, supply-chain, image]
     runs-on: ubuntu-24.04
+    # One publish at a time, so an older run cannot overwrite a newer tag.
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write
@@ -82,8 +86,11 @@ jobs:
       SOURCE: org.opencontainers.image.source=https://github.com/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
+      - name: Skip if the branch has moved on
+        run: echo "CURRENT=$([ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA" ] && echo yes || echo no)" >> "$GITHUB_ENV"
       - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-      - run: |
+      - if: env.CURRENT == 'yes'
+        run: |
           docker build --label "$SOURCE" -t "$REGISTRY/deploymenteditor:$TAG" .
           docker build --label "$SOURCE" -t "$REGISTRY/deploymenteditor-syntax:$TAG" -f deploy/pwsh/Dockerfile .
           docker push "$REGISTRY/deploymenteditor:$TAG"
