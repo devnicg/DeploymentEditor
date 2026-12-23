@@ -5,6 +5,7 @@ pub mod catalog;
 pub mod condition;
 pub mod detection;
 pub mod generator;
+pub mod import;
 pub mod intune;
 pub mod intunewin;
 pub mod logs;

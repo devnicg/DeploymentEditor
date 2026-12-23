@@ -1,0 +1,97 @@
+//! Environment configuration. Startup fails when a required value is missing.
+
+use std::net::SocketAddr;
+use std::path::PathBuf;
+
+use anyhow::{bail, Context, Result};
+use base64::Engine;
+
+#[derive(Clone)]
+pub struct Oidc {
+    pub issuer: String,
+    pub client_id: String,
+    pub client_secret: String,
+    pub required_role: String,
+}
+
+#[derive(Clone)]
+pub enum AuthMode {
+    Oidc(Oidc),
+    /// Password-less sign-in for tests. Only accepted on loopback.
+    Dev,
+}
+
+#[derive(Clone)]
+pub struct Config {
+    pub bind: SocketAddr,
+    /// Public origin, without a trailing slash.
+    pub base_url: String,
+    pub database_url: String,
+    pub data_dir: PathBuf,
+    pub resource_dir: PathBuf,
+    pub static_dir: PathBuf,
+    pub secret_key: [u8; 32],
+    pub pwsh_url: Option<String>,
+    pub winget_index_url: String,
+    pub max_upload_bytes: u64,
+    pub max_user_bytes: u64,
+    pub auth: AuthMode,
+}
+
+fn required(name: &str) -> Result<String> {
+    match std::env::var(name) {
+        Ok(v) if !v.trim().is_empty() => Ok(v.trim().to_string()),
+        _ => bail!("missing required environment variable {name}"),
+    }
+}
+
+fn optional(name: &str, default: &str) -> String {
+    std::env::var(name).ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| default.to_string())
+}
+
+impl Config {
+    pub fn from_env() -> Result<Self> {
+        let bind: SocketAddr = optional("BIND", "0.0.0.0:8080").parse().context("BIND is not an address")?;
+        let base_url = required("APP_BASE_URL")?.trim_end_matches('/').to_string();
+        let loopback_url = ["http://localhost", "http://127.0.0.1"]
+            .iter()
+            .any(|p| base_url == *p || base_url.starts_with(&format!("{p}:")));
+        if !base_url.starts_with("https://") && !loopback_url {
+            bail!("APP_BASE_URL must use https");
+        }
+        let key = base64::engine::general_purpose::STANDARD
+            .decode(required("SECRET_KEY")?)
+            .context("SECRET_KEY must be base64")?;
+        let secret_key: [u8; 32] = key.try_into().ok().context("SECRET_KEY must decode to 32 bytes")?;
+        let auth = if std::env::var("DEV_AUTH").as_deref() == Ok("1") {
+            if !loopback_url || !bind.ip().is_loopback() {
+                bail!("DEV_AUTH is only allowed on a loopback address");
+            }
+            AuthMode::Dev
+        } else {
+            AuthMode::Oidc(Oidc {
+                issuer: required("OIDC_ISSUER")?,
+                client_id: required("OIDC_CLIENT_ID")?,
+                client_secret: required("OIDC_CLIENT_SECRET")?,
+                required_role: optional("OIDC_REQUIRED_ROLE", "deployment-editor"),
+            })
+        };
+        let gib = |name: &str, default: &str| -> Result<u64> {
+            Ok(optional(name, default).parse::<u64>().with_context(|| format!("{name} must be a number"))? << 30)
+        };
+        Ok(Self {
+            bind,
+            base_url,
+            database_url: required("DATABASE_URL")?,
+            data_dir: PathBuf::from(required("DATA_DIR")?),
+            resource_dir: PathBuf::from(required("RESOURCE_DIR")?),
+            static_dir: PathBuf::from(required("STATIC_DIR")?),
+            secret_key,
+            pwsh_url: std::env::var("PWSH_URL").ok().filter(|v| !v.is_empty()),
+            winget_index_url: optional("WINGET_INDEX_URL", "https://cdn.winget.microsoft.com/cache/source2.msix"),
+            max_upload_bytes: gib("MAX_UPLOAD_GIB", "8")?,
+            max_user_bytes: gib("MAX_USER_GIB", "50")?,
+            auth,
+        })
+    }
+}
