@@ -37,6 +37,35 @@ DeploymentEditor is ideal for:
 
 ---
 
+## 🌐 Web version
+
+The editor also runs as a web application (`apps/api`, `apps/web`, shared logic in `crates/core`).
+Sign-in is OpenID Connect; users need the `deployment-editor` role. A browser cannot start programs on
+your PC, so *Test* downloads a kit that runs the package locally, in Windows Sandbox or on other
+computers. See [MIGRATION_ADR.md](MIGRATION_ADR.md) for what differs from the desktop app.
+
+**Host it** with `compose.yaml` behind a TLS-terminating reverse proxy that forwards to the `app`
+service on port 8080. The required variables are listed at the top of the file. Register a
+confidential OIDC client with the redirect URI `https://<host>/auth/callback`.
+
+**Develop** (PostgreSQL running locally):
+
+```bash
+cd apps/web && npm ci && npm run build && cd ../..
+```
+
+```bash
+DEV_AUTH=1 BIND=127.0.0.1:8099 APP_BASE_URL=http://localhost:8099 \
+DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres DATA_DIR=/tmp/de-data \
+RESOURCE_DIR=$PWD STATIC_DIR=$PWD/apps/web/dist SECRET_KEY=$(openssl rand -base64 32) \
+cargo run -p de-api
+```
+
+`DEV_AUTH=1` signs in without an identity provider and only works on a loopback address. With the
+server running, `cd apps/web && npx playwright test` runs the browser tests.
+
+---
+
 ## ✅ Getting Started
 
 ### System Requirements

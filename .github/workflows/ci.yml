@@ -1,0 +1,97 @@
+name: CI
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev
+      - run: rustup toolchain install 1.97 --profile minimal -c clippy,rustfmt && rustup default 1.97
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: DE_REPO=$PWD cargo test --workspace --locked
+      - name: Generated API types are committed
+        run: git diff --exit-code apps/web/src/api/types
+      - run: npm ci && npm run typecheck && npm run lint && npm run build && npm audit --audit-level=high
+        working-directory: apps/web
+      - name: Browser tests
+        run: |
+          cargo build -p de-api --locked
+          mkdir -p "$RUNNER_TEMP/data"
+          BIND=127.0.0.1:8099 APP_BASE_URL=http://localhost:8099 DEV_AUTH=1 \
+          DATABASE_URL=postgres://postgres@127.0.0.1:5432/postgres \
+          DATA_DIR="$RUNNER_TEMP/data" RESOURCE_DIR="$PWD" STATIC_DIR="$PWD/apps/web/dist" \
+          SECRET_KEY="$(openssl rand -base64 32)" target/debug/de-api &
+          cd apps/web
+          npx playwright install --with-deps chromium
+          npx playwright test
+
+  supply-chain:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+      - run: cargo audit
+      - run: cargo deny check
+
+  image:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f compose.yaml -f compose.build.yaml build
+        env:
+          APP_BASE_URL: https://example.invalid
+          OIDC_ISSUER: https://example.invalid
+          OIDC_CLIENT_ID: ci
+          OIDC_CLIENT_SECRET: ci
+          SERVICE_PASSWORD_64_APP: ci
+          SERVICE_PASSWORD_POSTGRES: ci
+
+  publish:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/claude/stoic-gates-l1iqw8')
+    needs: [test, supply-chain, image]
+    runs-on: ubuntu-24.04
+    # One publish at a time, so an older run cannot overwrite a newer tag.
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.ref == 'refs/heads/main' && 'latest' || 'preview' }}
+      REGISTRY: ghcr.io/devnicg
+      SOURCE: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Skip if the branch has moved on
+        run: echo "CURRENT=$([ "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA" ] && echo yes || echo no)" >> "$GITHUB_ENV"
+      - run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - if: env.CURRENT == 'yes'
+        run: |
+          docker build --label "$SOURCE" -t "$REGISTRY/deploymenteditor:$TAG" .
+          docker build --label "$SOURCE" -t "$REGISTRY/deploymenteditor-syntax:$TAG" -f deploy/pwsh/Dockerfile .
+          docker push "$REGISTRY/deploymenteditor:$TAG"
+          docker push "$REGISTRY/deploymenteditor-syntax:$TAG"
